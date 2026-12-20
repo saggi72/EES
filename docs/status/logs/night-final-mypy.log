@@ -1,0 +1,9 @@
+tools\night_fg_screenshot.py:24: error: Function is missing a type annotation
+for one or more parameters  [no-untyped-def]
+    def _save(widget, name: str) -> bool:
+    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+tools\night_fg_screenshot.py:28: error: Returning Any from function declared to
+return "bool"  [no-any-return]
+        return ok
+        ^~~~~~~~~
+Found 2 errors in 1 file (checked 152 source files)

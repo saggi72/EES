@@ -1,0 +1,19 @@
+F401 [*] `msees.ui1.domain.model.Endpoint` imported but unused
+  --> tools\night_fg_screenshot.py:15:36
+   |
+13 | from PyQt6.QtWidgets import QApplication  # noqa: E402
+14 |
+15 | from msees.ui1.domain.model import Endpoint  # noqa: E402
+   |                                    ^^^^^^^^
+16 | from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog  # noqa: E402
+17 | from msees.ui1.ui.cross_ref_dialog import CrossRefDialog  # noqa: E402
+   |
+help: Remove unused import: `msees.ui1.domain.model.Endpoint`
+   |
+14 |
+   - from msees.ui1.domain.model import Endpoint  # noqa: E402
+15 | from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog  # noqa: E402
+   |
+
+Found 1 error.
+[*] 1 fixable with `--fix`.

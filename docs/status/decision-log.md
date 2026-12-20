@@ -63,3 +63,13 @@ Mỗi quyết định tự đưa ra khi không có người dùng (Phụ lục A
 | D-057 | 22:10 | Backup trước phiên đêm khi repo chưa có commit | Commit toàn bộ trạng thái (`5d7d082`) rồi tạo nhánh `night-2026-12-20` | Mục 5 prompt đêm; repo có git nhưng 0 commit | `git reset --soft` / xóa nhánh nếu cần |
 | D-058 | 22:11 | CR-001 đang ghi ACCEPTED trong tài liệu | Đổi thành PROPOSED — chờ người dùng duyệt | Chỉ thị người dùng 22:08: CR-001 chưa được duyệt | Người dùng duyệt thì đổi lại ACCEPTED |
 | D-059 | 22:11 | 4 mục PASSED thiếu test (hover pin/dây, F1 help, menu DXF/Excel) | Hạ NOT_VERIFIED trong `ui1-report.md` | Quy tắc bằng chứng mục 3 prompt đêm | Thêm test rồi nâng lại PASSED |
+| D-060 | 22:14 | Định dạng JSON dự án khi thêm cặp connector | Tăng `format_version` 1→2, vẫn nhập được v1 | Mục 5 prompt đêm: đổi định dạng thì tăng phiên bản | Giữ nguyên v2 nếu không dùng cặp |
+| D-061 | 22:14 | Net traversal dùng union-find chung (`domain/nets.py`) cho netlist và JIG | Một nguồn logic duy nhất, splice + cặp connector cùng luật | Tránh hai cách hiểu net khác nhau | Tách lại nếu cần tối ưu |
+| D-062 | 22:20 | Nhập CSV: dùng dialog ánh xạ cột, ghép dây vào dự án hiện tại | CSV thường chỉ chứa danh sách dây; pin lấy từ dự án đang mở | An toàn, dễ đảo (chỉ thêm dây) | Đổi thành thay thế nếu người dùng muốn |
+| D-063 | 22:20 | Quy ước nhãn dây lưu `label_format.json` ở thư mục làm việc | Mục 4 F-C yêu cầu cấu hình, không cứng trong mã | Thiếu/tệp hỏng thì dùng mặc định | Xóa tệp để về mặc định |
+| D-064 | 22:24 | Ngưỡng VAL-006 mặc định TBD (tắt) | Không bịa giới hạn tiết diện OEM | Mục 2 prompt đêm: chưa biết thì TBD | Điền `validation_config.json` khi có dữ liệu OEM |
+| D-065 | 22:27 | Tự sắp xếp: vùng trái/giữa/dưới + thứ tự barycenter, ghim nút | Xác định, ít cắt dây, giữ chỉnh tay | Mục 4 F-E | Đổi thuật toán nếu cần |
+| D-066 | 22:31 | Định dạng JSON dự án khi thêm nhiều sheet | Tăng `format_version` 2→3 (danh sách sheet), vẫn nhập được v1/v2 thành 1 sheet | Mục 5 prompt đêm | Giữ v3 |
+| D-067 | 22:31 | Sửa 3 test cũ (test_io, test_connector_pairs) theo định dạng v3 | Test cũ khẳng định cấu trúc v2 đã thay đổi có chủ đích; hành vi (roundtrip, nạp v1) vẫn kiểm | Mục 3: chỉ sửa test khi test sai thật — ở đây test khẳng định định dạng cũ | Hoàn nguyên nếu cần giữ v2 |
+| D-068 | 22:35 | PDF nhiều sheet: mỗi sheet 1 trang, khung tên + thước vùng | Mục 4 F-F | Kiểm bằng pdftotext (2 trang, EES-001, revision A) | Đổi bố cục nếu cần |
+| D-069 | 22:39 | F1 help sinh từ `shortcut_help_text()` và có test đối chiếu QAction thật | Mục 4 F-G: danh sách phím tắt đúng với thực tế | Test so khớp tự động | Sửa help khi thêm phím mới |

@@ -10,9 +10,8 @@ SRC = REPO_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
-from msees.ui1.domain.model import Endpoint  # noqa: E402
 from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog  # noqa: E402
 from msees.ui1.ui.cross_ref_dialog import CrossRefDialog  # noqa: E402
 from msees.ui1.ui.label_format_dialog import LabelFormatDialog  # noqa: E402
@@ -21,9 +20,9 @@ from msees.ui1.ui.window import MainWindow  # noqa: E402
 OUT = REPO_ROOT / "docs" / "reports"
 
 
-def _save(widget, name: str) -> bool:
+def _save(widget: QWidget, name: str) -> bool:
     path = OUT / name
-    ok = widget.grab().save(str(path))
+    ok = bool(widget.grab().save(str(path)))
     print(f"screenshot saved: {path} (ok={ok})")
     return ok
 
