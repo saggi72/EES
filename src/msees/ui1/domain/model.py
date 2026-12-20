@@ -84,12 +84,36 @@ class Wire:
     wire_type: str = ""
 
 
+@dataclass
+class PinLink:
+    """One mating link between a pin of each half of a connector pair."""
+
+    pin_a_id: str
+    pin_b_id: str
+
+
+@dataclass
+class ConnectorPair:
+    """Two connector halves mated pin-to-pin (inline connector, F-B).
+
+    Example: B01 pin 17 <-> A02 pin 18. Electrically the two linked pins are
+    the same net; JIG derivation must trace through the pair to the far ECU.
+    """
+
+    id: str
+    name: str
+    node_a_id: str
+    node_b_id: str
+    links: list[PinLink] = field(default_factory=list)
+
+
 class Project:
-    """Engineering model container: nodes and wires keyed by UUID."""
+    """Engineering model container: nodes, wires and connector pairs keyed by UUID."""
 
     def __init__(self) -> None:
         self.nodes: dict[str, Node] = {}
         self.wires: dict[str, Wire] = {}
+        self.connector_pairs: dict[str, ConnectorPair] = {}
 
     def add_node(
         self,
@@ -136,6 +160,71 @@ class Project:
         self.wires[wire.id] = wire
         return wire
 
+    def add_connector_pair(
+        self,
+        node_a_id: str,
+        node_b_id: str,
+        links: list[tuple[str, str]],
+        name: str = "",
+    ) -> ConnectorPair:
+        """Create a connector pair between two nodes with pin-to-pin *links*.
+
+        Each link is ``(pin_id_on_node_a, pin_id_on_node_b)``. A pin may appear
+        at most once per pair; unknown pins raise ``ValueError``.
+        """
+        if node_a_id == node_b_id:
+            raise ValueError("A connector pair needs two different nodes")
+        node_a = self.nodes[node_a_id]
+        node_b = self.nodes[node_b_id]
+        pins_a = {pin.id for pin in node_a.pins}
+        pins_b = {pin.id for pin in node_b.pins}
+        seen_a: set[str] = set()
+        seen_b: set[str] = set()
+        pin_links: list[PinLink] = []
+        for pin_a_id, pin_b_id in links:
+            if pin_a_id not in pins_a:
+                raise ValueError(f"Pin {pin_a_id} not found on node {node_a.name}")
+            if pin_b_id not in pins_b:
+                raise ValueError(f"Pin {pin_b_id} not found on node {node_b.name}")
+            if pin_a_id in seen_a or pin_b_id in seen_b:
+                raise ValueError("A pin can appear only once in a connector pair")
+            seen_a.add(pin_a_id)
+            seen_b.add(pin_b_id)
+            pin_links.append(PinLink(pin_a_id=pin_a_id, pin_b_id=pin_b_id))
+        pair = ConnectorPair(
+            id=new_id(),
+            name=name or f"{node_a.name}<->{node_b.name}",
+            node_a_id=node_a_id,
+            node_b_id=node_b_id,
+            links=pin_links,
+        )
+        self.connector_pairs[pair.id] = pair
+        return pair
+
+    def remove_connector_pair(self, pair_id: str) -> None:
+        """Remove a connector pair."""
+        self.connector_pairs.pop(pair_id, None)
+
+    def mating_endpoint(self, node_id: str, pin_id: str) -> Endpoint | None:
+        """Return the linked endpoint on the other half of a connector pair."""
+        for pair in self.connector_pairs.values():
+            for link in pair.links:
+                if pair.node_a_id == node_id and link.pin_a_id == pin_id:
+                    return Endpoint(pair.node_b_id, link.pin_b_id)
+                if pair.node_b_id == node_id and link.pin_b_id == pin_id:
+                    return Endpoint(pair.node_a_id, link.pin_a_id)
+        return None
+
+    def pair_for_pin(self, node_id: str, pin_id: str) -> ConnectorPair | None:
+        """Return the connector pair that contains *pin_id* of *node_id*."""
+        for pair in self.connector_pairs.values():
+            for link in pair.links:
+                if pair.node_a_id == node_id and link.pin_a_id == pin_id:
+                    return pair
+                if pair.node_b_id == node_id and link.pin_b_id == pin_id:
+                    return pair
+        return None
+
     def node(self, node_id: str) -> Node:
         """Return the node with *node_id*."""
         return self.nodes[node_id]
@@ -156,9 +245,12 @@ class Project:
         ]
 
     def remove_node(self, node_id: str) -> None:
-        """Remove a node and every wire attached to it."""
+        """Remove a node, every wire attached to it and pairs that use it."""
         for wire in self.wires_for_node(node_id):
             self.wires.pop(wire.id, None)
+        for pair in list(self.connector_pairs.values()):
+            if pair.node_a_id == node_id or pair.node_b_id == node_id:
+                self.connector_pairs.pop(pair.id, None)
         self.nodes.pop(node_id, None)
 
     def remove_wire(self, wire_id: str) -> None:

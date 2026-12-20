@@ -26,6 +26,7 @@ COLOR_WIRE = "#2e7d32"
 COLOR_TEXT = "#212121"
 COLOR_SELECTED = "#ff8f00"
 COLOR_PANEL = "#fafafa"
+COLOR_PAIR = "#6a1b9a"
 
 NODE_MIME = "application/x-msees-ui1-node"
 

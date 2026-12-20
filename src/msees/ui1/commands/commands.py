@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtGui import QUndoCommand
 
-from msees.ui1.domain.model import Node, Wire
+from msees.ui1.domain.model import ConnectorPair, Node, Wire
 
 if TYPE_CHECKING:
     from msees.ui1.ui.window import MainWindow
@@ -76,6 +76,23 @@ class AddWireCommand(QUndoCommand):
     def undo(self) -> None:
         """Remove the wire."""
         self._window.remove_wire(self._wire.id)
+
+
+class AddConnectorPairCommand(QUndoCommand):
+    """Mate two connector halves pin-to-pin (F-B)."""
+
+    def __init__(self, window: MainWindow, pair: ConnectorPair) -> None:
+        super().__init__("Nối cặp connector")
+        self._window = window
+        self._pair = pair
+
+    def redo(self) -> None:
+        """Insert the connector pair."""
+        self._window.insert_connector_pair(self._pair)
+
+    def undo(self) -> None:
+        """Remove the connector pair."""
+        self._window.remove_connector_pair(self._pair.id)
 
 
 class DeleteSelectionCommand(QUndoCommand):

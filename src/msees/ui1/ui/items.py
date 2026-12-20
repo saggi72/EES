@@ -23,6 +23,7 @@ from msees.ui1.constants import (
     COLOR_NODE_BORDER,
     COLOR_NODE_FILL,
     COLOR_NODE_HEADER,
+    COLOR_PAIR,
     COLOR_PIN,
     COLOR_PIN_ACTIVE,
     COLOR_SELECTED,
@@ -238,6 +239,40 @@ class WireItem(QGraphicsPathItem):
         pen = self.pen()
         pen.setColor(QColor(wire_pen_color(color_code)))
         self.setPen(pen)
+
+    def label_text(self) -> str:
+        """Return the current label text (for tests)."""
+        return self._label.text()
+
+
+class PairItem(QGraphicsPathItem):
+    """A dashed link between the two halves of a connector pair (F-B)."""
+
+    def __init__(self, pair_id: str) -> None:
+        super().__init__()
+        self.pair_id = pair_id
+        pen = QPen(QColor(COLOR_PAIR), WIRE_PEN_MM)
+        pen.setStyle(Qt.PenStyle.DashLine)
+        self.setPen(pen)
+        self.setZValue(-1)
+        self._label = QGraphicsSimpleTextItem(self)
+        label_font = QFont("Segoe UI")
+        label_font.setPixelSize(int(LABEL_FONT_MM))
+        self._label.setFont(label_font)
+        self._label.setBrush(QBrush(QColor(COLOR_PAIR)))
+
+    def set_link(
+        self, start: tuple[float, float], end: tuple[float, float], label_text: str
+    ) -> None:
+        """Set the dashed line and its label."""
+        path = QPainterPath(QPointF(start[0], start[1]))
+        path.lineTo(end[0], end[1])
+        self.setPath(path)
+        self._label.setText(label_text)
+        self._label.setPos(
+            (start[0] + end[0]) / 2 + 1.0,
+            (start[1] + end[1]) / 2 - LABEL_FONT_MM - 1.0,
+        )
 
     def label_text(self) -> str:
         """Return the current label text (for tests)."""

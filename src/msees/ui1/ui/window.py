@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
 )
 
 from msees.ui1.commands.commands import (
+    AddConnectorPairCommand,
     AddNodeCommand,
     AddWireCommand,
     AlignNodesCommand,
@@ -51,7 +52,16 @@ from msees.ui1.domain.files import (
 )
 from msees.ui1.domain.jig import derive_jig
 from msees.ui1.domain.label import format_wire_label
-from msees.ui1.domain.model import DEFAULT_PINS, Endpoint, Node, Pin, Project, Wire, new_id
+from msees.ui1.domain.model import (
+    DEFAULT_PINS,
+    ConnectorPair,
+    Endpoint,
+    Node,
+    Pin,
+    Project,
+    Wire,
+    new_id,
+)
 from msees.ui1.domain.validation import validate_project
 from msees.ui1.io.bom_io import export_bom
 from msees.ui1.io.db_io import load_project_db, save_project_db
@@ -64,9 +74,10 @@ from msees.ui1.scene.geometry import find_free_position, node_size
 from msees.ui1.scene.layout import LayoutModel
 from msees.ui1.scene.routes import route_points, wire_length
 from msees.ui1.ui.canvas import CanvasView
+from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog
 from msees.ui1.ui.files_window import FilesWindow
 from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
-from msees.ui1.ui.items import NodeItem, PinItem, WireItem
+from msees.ui1.ui.items import NodeItem, PairItem, PinItem, WireItem
 from msees.ui1.ui.jig_dialog import JigDialog
 from msees.ui1.ui.jig_window import JigWindow
 from msees.ui1.ui.new_project_dialog import NewProjectDialog
@@ -94,6 +105,7 @@ class MainWindow(QMainWindow):
         self.undo_stack = QUndoStack(self)
         self._node_items: dict[str, NodeItem] = {}
         self._wire_items: dict[str, WireItem] = {}
+        self._pair_items: dict[str, PairItem] = {}
         self._current_path: Path | None = None
         self._project_name = "Project_Moi"
         self._registry = FileRegistry(self._project_name)
@@ -190,6 +202,9 @@ class MainWindow(QMainWindow):
         replace_action = schematic_menu.addAction("Tìm & thay thế tín hiệu")
         if replace_action is not None:
             replace_action.triggered.connect(self.open_find_replace_dialog)
+        pair_action = schematic_menu.addAction("Nối cặp connector...")
+        if pair_action is not None:
+            pair_action.triggered.connect(self.open_connector_pair_dialog)
         data_menu = bar.addMenu("Dữ liệu")
         if data_menu is None:
             return
@@ -376,9 +391,12 @@ class MainWindow(QMainWindow):
         self._refresh_tables()
 
     def remove_node(self, node_id: str) -> None:
-        """Remove a node, its wires and its item."""
+        """Remove a node, its wires, its pairs and its item."""
         for wire in self.project.wires_for_node(node_id):
             self.remove_wire(wire.id)
+        for pair in list(self.project.connector_pairs.values()):
+            if pair.node_a_id == node_id or pair.node_b_id == node_id:
+                self.remove_connector_pair(pair.id)
         item = self._node_items.pop(node_id, None)
         if item is not None:
             self._scene().removeItem(item)
@@ -403,6 +421,57 @@ class MainWindow(QMainWindow):
         self.project.wires.pop(wire_id, None)
         self.wire_bends.pop(wire_id, None)
         self._refresh_tables()
+
+    def insert_connector_pair(self, pair: ConnectorPair) -> None:
+        """Add a connector pair to the model and render its dashed link."""
+        self.project.connector_pairs[pair.id] = pair
+        item = PairItem(pair.id)
+        self._scene().addItem(item)
+        self._pair_items[pair.id] = item
+        self.refresh_pair(pair.id)
+        self._refresh_tables()
+
+    def remove_connector_pair(self, pair_id: str) -> None:
+        """Remove a connector pair and its item."""
+        item = self._pair_items.pop(pair_id, None)
+        if item is not None:
+            self._scene().removeItem(item)
+        self.project.connector_pairs.pop(pair_id, None)
+        self._refresh_tables()
+
+    def refresh_pair(self, pair_id: str) -> None:
+        """Recompute the dashed link between the two connector halves."""
+        pair = self.project.connector_pairs.get(pair_id)
+        item = self._pair_items.get(pair_id)
+        if pair is None or item is None:
+            return
+        start_item = self._node_items.get(pair.node_a_id)
+        end_item = self._node_items.get(pair.node_b_id)
+        if start_item is None or end_item is None:
+            return
+        start = start_item.scenePos()
+        end = end_item.scenePos()
+        item.set_link((start.x(), start.y()), (end.x(), end.y()), pair.name)
+
+    def refresh_all_pairs(self) -> None:
+        """Recompute every connector-pair link."""
+        for pair_id in list(self._pair_items):
+            self.refresh_pair(pair_id)
+
+    def open_connector_pair_dialog(self) -> None:
+        """Open the connector-pair dialog and push an undoable command."""
+        dialog = ConnectorPairDialog(self.project, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        links = dialog.selected_links()
+        if not links:
+            return
+        pair = self.project.add_connector_pair(
+            dialog.node_a_id(), dialog.node_b_id(), links, name=dialog.pair_name()
+        )
+        self.project.connector_pairs.pop(pair.id)
+        self.undo_stack.push(AddConnectorPairCommand(self, pair))
+        self._status(f"Đã nối cặp connector {pair.name}")
 
     def set_node_position(self, node_id: str, x: float, y: float) -> None:
         """Move a node (layout + item); wires follow via the item callback."""
@@ -489,6 +558,9 @@ class MainWindow(QMainWindow):
         self.layout_model.set(item.node_id, item.pos().x(), item.pos().y())
         for wire in self.project.wires_for_node(item.node_id):
             self.refresh_wire(wire.id)
+        for pair in self.project.connector_pairs.values():
+            if pair.node_a_id == item.node_id or pair.node_b_id == item.node_id:
+                self.refresh_pair(pair.id)
 
     def _on_node_move_finished(
         self, node_id: str, old: tuple[float, float], new: tuple[float, float]
@@ -1220,7 +1292,12 @@ class MainWindow(QMainWindow):
             wire_item = WireItem(wire.id)
             self._scene().addItem(wire_item)
             self._wire_items[wire.id] = wire_item
+        for pair in project.connector_pairs.values():
+            pair_item = PairItem(pair.id)
+            self._scene().addItem(pair_item)
+            self._pair_items[pair.id] = pair_item
         self.refresh_all_wires()
+        self.refresh_all_pairs()
         self._refresh_tables()
         self.undo_stack.clear()
 
@@ -1237,6 +1314,7 @@ class MainWindow(QMainWindow):
         self._scene().clear()
         self._node_items.clear()
         self._wire_items.clear()
+        self._pair_items.clear()
         self.project = Project()
         self.layout_model = LayoutModel()
         self.wire_bends = {}

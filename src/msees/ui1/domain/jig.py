@@ -2,8 +2,10 @@
 
 Keeps the selected ECUs plus power/ground/trace nodes (FUSE, MASS, SPLICE).
 Wires between kept nodes are copied; wires leaving the kept set become
-BREAKOUT nodes (simulated load / breakout port). Pins used more than once
-produce warnings. Pure Python, no Qt.
+BREAKOUT nodes (simulated load / breakout port). Connector pairs (F-B) are
+traced through: a net that passes an inline connector pair reaches the ECU
+on the other half, and both halves plus the pair link are kept. Pins used
+more than once produce warnings. Pure Python, no Qt.
 """
 
 from __future__ import annotations
@@ -11,7 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from msees.ui1.domain.layout import LayoutModel
-from msees.ui1.domain.model import Endpoint, Node, Pin, Project, new_id
+from msees.ui1.domain.model import (
+    ConnectorPair,
+    Endpoint,
+    Node,
+    Pin,
+    PinLink,
+    Project,
+    new_id,
+)
+from msees.ui1.domain.nets import UnionFind, wire_union_find
 
 POWER_KINDS = ("FUSE", "MASS")
 TRACE_KINDS = ("SPLICE",)
@@ -37,14 +48,87 @@ class JigResult:
     external_count: int = 0
 
 
-def derive_jig(project: Project, layout: LayoutModel, ecu_ids: list[str]) -> JigResult:
-    """Derive a JIG view keeping *ecu_ids* plus power and trace nodes."""
+def _reached_subcomponents(
+    project: Project, base_kept: set[str]
+) -> tuple[set[tuple[str, str]], UnionFind]:
+    """Return wire-subcomponent roots reached from *base_kept* through pairs.
+
+    A connector-pair link bridges two wire subcomponents; starting from the
+    subcomponents that contain a kept node, the traversal cascades through
+    every pair link until stable.
+    """
+    uf = wire_union_find(project)
+    reached: set[tuple[str, str]] = set()
+    for node_id in base_kept:
+        for pin in project.nodes[node_id].pins:
+            key = (node_id, pin.id)
+            uf.add(key)
+            reached.add(uf.find(key))
+    changed = True
+    while changed:
+        changed = False
+        for pair in project.connector_pairs.values():
+            for link in pair.links:
+                key_a = (pair.node_a_id, link.pin_a_id)
+                key_b = (pair.node_b_id, link.pin_b_id)
+                uf.add(key_a)
+                uf.add(key_b)
+                root_a, root_b = uf.find(key_a), uf.find(key_b)
+                if root_a in reached and root_b not in reached:
+                    reached.add(root_b)
+                    changed = True
+                elif root_b in reached and root_a not in reached:
+                    reached.add(root_a)
+                    changed = True
+    return reached, uf
+
+
+def jig_scope(project: Project, ecu_ids: list[str]) -> tuple[set[str], set[str]]:
+    """Return (kept node ids, kept connector-pair ids) for a JIG derivation.
+
+    Keeps the selected ECUs plus power/trace nodes, then traces through
+    connector pairs: both halves and the far ECU join the kept set.
+    """
     if not ecu_ids:
         raise ValueError("Chọn ít nhất một ECU")
-    kept_ids: set[str] = set(ecu_ids)
+    base_kept: set[str] = set(ecu_ids)
     for node in project.nodes.values():
         if node.kind in POWER_KINDS or node.kind in TRACE_KINDS:
+            base_kept.add(node.id)
+
+    reached, uf = _reached_subcomponents(project, base_kept)
+
+    kept_ids: set[str] = set(base_kept)
+    # ECUs reached through a connector pair (or directly in a reached subcomponent).
+    for node in project.nodes.values():
+        if node.kind != "ECU" or node.id in kept_ids:
+            continue
+        if any(
+            (node.id, pin.id) in uf.parent and uf.find((node.id, pin.id)) in reached
+            for pin in node.pins
+        ):
             kept_ids.add(node.id)
+    # Connector halves of pairs that sit on a reached net.
+    kept_pair_ids: set[str] = set()
+    for pair in project.connector_pairs.values():
+        pair_reached = False
+        for link in pair.links:
+            key_a = (pair.node_a_id, link.pin_a_id)
+            key_b = (pair.node_b_id, link.pin_b_id)
+            if uf.find(key_a) in reached or uf.find(key_b) in reached:
+                pair_reached = True
+                break
+        if pair_reached:
+            kept_pair_ids.add(pair.id)
+            kept_ids.add(pair.node_a_id)
+            kept_ids.add(pair.node_b_id)
+    return kept_ids, kept_pair_ids
+
+
+def derive_jig(project: Project, layout: LayoutModel, ecu_ids: list[str]) -> JigResult:
+    """Derive a JIG view keeping *ecu_ids* plus power, trace and pair nodes."""
+    kept_ids, kept_pair_ids = jig_scope(project, ecu_ids)
+
     result = JigResult(project=Project(), layout=LayoutModel())
     node_map: dict[str, str] = {}
     pin_map: dict[str, str] = {}
@@ -114,6 +198,21 @@ def derive_jig(project: Project, layout: LayoutModel, ecu_ids: list[str]) -> Jig
         )
         result.entries.append(JigEntry("BREAKOUT", breakout.name, outside_node.name))
     result.external_count = breakout_count
+    for pair in project.connector_pairs.values():
+        if pair.id not in kept_pair_ids:
+            continue
+        pair_clone = ConnectorPair(
+            id=new_id(),
+            name=pair.name,
+            node_a_id=node_map[pair.node_a_id],
+            node_b_id=node_map[pair.node_b_id],
+            links=[
+                PinLink(pin_a_id=pin_map[link.pin_a_id], pin_b_id=pin_map[link.pin_b_id])
+                for link in pair.links
+            ],
+        )
+        result.project.connector_pairs[pair_clone.id] = pair_clone
+        result.entries.append(JigEntry("PAIR", pair.name, "connector pair"))
     for (node_id, pin_id), count in pin_usage.items():
         if count > 1:
             node = project.nodes[node_id]

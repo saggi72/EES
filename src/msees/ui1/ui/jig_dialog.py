@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from msees.ui1.domain.jig import jig_scope
 from msees.ui1.domain.model import Project
 
 if TYPE_CHECKING:
@@ -36,12 +37,10 @@ def external_nets(project: Project, ecu_ids: list[str]) -> list[tuple[str, str, 
     """Return (net_label, from_label, to_label) for wires leaving the kept set.
 
     Power and trace nodes (FUSE, MASS, SPLICE) are always kept by the JIG
-    derivation, so wires to them are not "external".
+    derivation, and connector pairs are traced through to the far ECU, so
+    wires inside that scope are not "external".
     """
-    kept = set(ecu_ids)
-    for node in project.nodes.values():
-        if node.kind in ("FUSE", "MASS", "SPLICE"):
-            kept.add(node.id)
+    kept, _pair_ids = jig_scope(project, ecu_ids)
     rows: list[tuple[str, str, str]] = []
     for wire in project.wires.values():
         a_kept = wire.endpoint_a.node_id in kept

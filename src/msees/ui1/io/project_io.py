@@ -8,10 +8,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from msees.ui1.domain.model import Endpoint, Node, Pin, Project, Wire
+from msees.ui1.domain.model import ConnectorPair, Endpoint, Node, Pin, PinLink, Project, Wire
 from msees.ui1.scene.layout import LayoutModel
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
 
 
 def project_to_dict(
@@ -52,6 +53,19 @@ def project_to_dict(
                 }
                 for wire in project.wires.values()
             ],
+            "connector_pairs": [
+                {
+                    "id": pair.id,
+                    "name": pair.name,
+                    "node_a_id": pair.node_a_id,
+                    "node_b_id": pair.node_b_id,
+                    "links": [
+                        {"pin_a_id": link.pin_a_id, "pin_b_id": link.pin_b_id}
+                        for link in pair.links
+                    ],
+                }
+                for pair in project.connector_pairs.values()
+            ],
         },
         "layout": {
             "positions": {node_id: [x, y] for node_id, (x, y) in layout.positions.items()},
@@ -65,7 +79,7 @@ def dict_to_project(
 ) -> tuple[Project, LayoutModel, dict[str, float]]:
     """Rebuild (project, layout, wire_bends) from a JSON-ready dict."""
     version = data.get("format_version")
-    if version != FORMAT_VERSION:
+    if version not in SUPPORTED_VERSIONS:
         raise ValueError(f"Unsupported format_version: {version!r}")
     project = Project()
     for node_data in data["engineering"]["nodes"]:
@@ -97,6 +111,18 @@ def dict_to_project(
             wire_type=wire_data.get("wire_type", ""),
         )
         project.wires[wire.id] = wire
+    for pair_data in data["engineering"].get("connector_pairs", []):
+        pair = ConnectorPair(
+            id=pair_data["id"],
+            name=pair_data["name"],
+            node_a_id=pair_data["node_a_id"],
+            node_b_id=pair_data["node_b_id"],
+            links=[
+                PinLink(pin_a_id=link["pin_a_id"], pin_b_id=link["pin_b_id"])
+                for link in pair_data.get("links", [])
+            ],
+        )
+        project.connector_pairs[pair.id] = pair
     layout = LayoutModel()
     for node_id, position in data["layout"]["positions"].items():
         layout.set(node_id, float(position[0]), float(position[1]))

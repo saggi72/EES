@@ -22,22 +22,32 @@ from msees.ui1.ui.window import MainWindow  # noqa: E402
 
 
 def seed_demo(window: MainWindow) -> None:
-    """Place all six node kinds and three coloured wires for the demo."""
+    """Place node kinds, an inline connector pair and coloured wires for the demo."""
     window.on_drop("ECU", 40.0, 60.0)
     window.on_drop("CONNECTOR", 320.0, 60.0)
+    window.on_drop("CONNECTOR", 320.0, 160.0)
     window.on_drop("SPLICE", 200.0, 220.0)
     window.on_drop("FUSE", 40.0, 240.0)
     window.on_drop("MASS", 320.0, 240.0)
     window.on_drop("CROSS_REF", 200.0, 340.0)
-    ecu, connector, splice, fuse, mass, _ = list(window.project.nodes)
+    ecu, connector, connector2, splice, fuse, mass, _ = list(window.project.nodes)
     ecu_item = window.node_item(ecu)
     connector_item = window.node_item(connector)
+    connector2_item = window.node_item(connector2)
     splice_item = window.node_item(splice)
     fuse_item = window.node_item(fuse)
     mass_item = window.node_item(mass)
-    assert ecu_item and connector_item and splice_item and fuse_item and mass_item
+    assert ecu_item and connector_item and connector2_item and splice_item and fuse_item
+    assert mass_item
     window.create_wire(ecu_item.pins[0], connector_item.pins[0])
-    window.create_wire(connector_item.pins[1], splice_item.pins[0])
+    pair = window.project.add_connector_pair(
+        connector,
+        connector2,
+        [(connector_item.pins[0].pin_id, connector2_item.pins[0].pin_id)],
+        name="B01<->A02",
+    )
+    window.insert_connector_pair(pair)
+    window.create_wire(connector2_item.pins[0], splice_item.pins[0])
     window.create_wire(fuse_item.pins[1], mass_item.pins[0])
     wire_ids = list(window.project.wires)
     window.edit_wire_field(wire_ids[0], "segment_ref", "912/5")
