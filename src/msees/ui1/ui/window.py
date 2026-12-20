@@ -62,7 +62,7 @@ from msees.ui1.domain.model import (
     Wire,
     new_id,
 )
-from msees.ui1.domain.validation import validate_project
+from msees.ui1.domain.validation import load_validation_config, validate_project
 from msees.ui1.io.bom_io import export_bom
 from msees.ui1.io.column_mapping import ImportResult
 from msees.ui1.io.db_io import load_project_db, save_project_db
@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         self._current_path: Path | None = None
         self._project_name = "Project_Moi"
         self.label_template = load_label_template(DEFAULT_CONFIG_PATH)
+        self.validation_config = load_validation_config(Path("validation_config.json"))
         self._registry = FileRegistry(self._project_name)
         self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
         self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
@@ -846,7 +847,7 @@ class MainWindow(QMainWindow):
 
     def run_validation(self) -> None:
         """Run the data checks and fill the validation tab (F5)."""
-        issues = validate_project(self.project)
+        issues = validate_project(self.project, self.validation_config)
         fill_validation_panel(self._validation_panel, issues)
         errors = sum(1 for issue in issues if issue.severity == "ERROR")
         warnings = sum(1 for issue in issues if issue.severity == "WARNING")
