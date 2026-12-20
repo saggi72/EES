@@ -1,0 +1,1303 @@
+"""UI-1 main window (F1–F10) — palette, canvas, properties, tables, undo/redo.
+
+The window owns the models (Project, LayoutModel, wire bends) and the
+QUndoStack. Commands call the model-level methods below; Qt items are only
+rendered from the models.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QUndoStack
+from PyQt6.QtWidgets import (
+    QDialog,
+    QDockWidget,
+    QFileDialog,
+    QGraphicsScene,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QSplitter,
+    QTabWidget,
+    QToolBar,
+    QToolButton,
+)
+
+from msees.ui1.commands.commands import (
+    AddNodeCommand,
+    AddWireCommand,
+    AlignNodesCommand,
+    DeleteSelectionCommand,
+    DuplicateNodeCommand,
+    EditNodeNameCommand,
+    EditWireFieldCommand,
+    MoveNodeCommand,
+    PasteCommand,
+    SetWireBendCommand,
+)
+from msees.ui1.constants import COLOR_BG, COLOR_PANEL
+from msees.ui1.domain.files import (
+    ROLE_EXPORT,
+    ROLE_IMPORT,
+    ROLE_IMPORT_CAD,
+    ROLE_SCHEMATIC,
+    FileRegistry,
+)
+from msees.ui1.domain.jig import derive_jig
+from msees.ui1.domain.label import format_wire_label
+from msees.ui1.domain.model import DEFAULT_PINS, Endpoint, Node, Pin, Project, Wire, new_id
+from msees.ui1.domain.validation import validate_project
+from msees.ui1.io.bom_io import export_bom
+from msees.ui1.io.db_io import load_project_db, save_project_db
+from msees.ui1.io.dxf_io import export_dxf, import_dxf
+from msees.ui1.io.excel_io import export_xlsx, import_xlsx
+from msees.ui1.io.netlist_io import export_netlist
+from msees.ui1.io.pdf_io import export_pdf
+from msees.ui1.io.project_io import load_project, save_project
+from msees.ui1.scene.geometry import find_free_position, node_size
+from msees.ui1.scene.layout import LayoutModel
+from msees.ui1.scene.routes import route_points, wire_length
+from msees.ui1.ui.canvas import CanvasView
+from msees.ui1.ui.files_window import FilesWindow
+from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
+from msees.ui1.ui.items import NodeItem, PinItem, WireItem
+from msees.ui1.ui.jig_dialog import JigDialog
+from msees.ui1.ui.jig_window import JigWindow
+from msees.ui1.ui.new_project_dialog import NewProjectDialog
+from msees.ui1.ui.panels import (
+    PaletteWidget,
+    PinTable,
+    PropertiesPanel,
+    ValidationPanel,
+    WireTable,
+    fill_pin_table,
+    fill_validation_panel,
+    fill_wire_table,
+    row_for_id,
+)
+
+
+class MainWindow(QMainWindow):
+    """Topology/schematic editor window."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.project = Project()
+        self.layout_model = LayoutModel()
+        self.wire_bends: dict[str, float] = {}
+        self.undo_stack = QUndoStack(self)
+        self._node_items: dict[str, NodeItem] = {}
+        self._wire_items: dict[str, WireItem] = {}
+        self._current_path: Path | None = None
+        self._project_name = "Project_Moi"
+        self._registry = FileRegistry(self._project_name)
+        self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
+        self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
+        self.setWindowTitle("MS EES — Trình soạn sơ đồ (UI-1)")
+        self.resize(1100, 750)
+        self.setStyleSheet(f"QWidget {{ background: {COLOR_PANEL}; }}")
+        self._palette = PaletteWidget()
+        self._palette.setMaximumWidth(170)
+        self._canvas = CanvasView(self)
+        self._canvas.node_dropped.connect(self.on_drop)
+        self._canvas.coords_changed.connect(self._on_coords)
+        self._properties = PropertiesPanel(self)
+        self._properties.setMinimumWidth(250)
+        self._pin_table = PinTable(self)
+        self._wire_table = WireTable(self)
+        self._validation_panel = ValidationPanel(self)
+        tables = QTabWidget()
+        tables.addTab(self._pin_table, "Bảng pin")
+        tables.addTab(self._wire_table, "Bảng dây")
+        tables.addTab(self._validation_panel, "Kiểm tra")
+        self._history_list = QListWidget()
+        history_dock = QDockWidget("Lịch sử thao tác", self)
+        history_dock.setWidget(self._history_list)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, history_dock)
+        history_dock.hide()
+        self._history_dock = history_dock
+        self.undo_stack.indexChanged.connect(self._refresh_history)
+        top = QSplitter(Qt.Orientation.Horizontal)
+        top.addWidget(self._palette)
+        top.addWidget(self._canvas)
+        top.addWidget(self._properties)
+        top.setStretchFactor(1, 1)
+        central = QSplitter(Qt.Orientation.Vertical)
+        central.addWidget(top)
+        central.addWidget(tables)
+        central.setStretchFactor(0, 1)
+        self.setCentralWidget(central)
+        self._build_menu_bar()
+        self._build_toolbar()
+        self._coords_label = QLabel("x: 0.0 mm  y: 0.0 mm")
+        self._stats_label = QLabel("0 nút · 0 dây · 0 mm")
+        self._zoom_label = QLabel("Zoom: 250%")
+        bar = self.statusBar()
+        if bar is not None:
+            bar.addPermanentWidget(self._stats_label)
+            bar.addPermanentWidget(self._zoom_label)
+            bar.addPermanentWidget(self._coords_label)
+        self._canvas.zoom_changed.connect(self._on_zoom_changed)
+        self._status(
+            "Sẵn sàng — kéo nút từ palette vào canvas; "
+            "giữ chuột trái kéo nền để di chuyển; Ctrl+kéo để chọn khung"
+        )
+        self._scene().selectionChanged.connect(self._on_selection_changed)
+        self._refresh_tables()
+
+    # ------------------------------------------------------------------ UI
+    def _build_menu_bar(self) -> None:
+        """Menu bar per the mockup: MS EES | project | Sơ đồ | Dữ liệu | Kiểm tra | Cài đặt."""
+        bar = self.menuBar()
+        if bar is None:
+            return
+        app_menu = bar.addMenu("MS EES")
+        if app_menu is None:
+            return
+        new_action = app_menu.addAction("Tạo dự án mới")
+        if new_action is not None:
+            new_action.triggered.connect(self.open_new_project_dialog)
+        open_action = app_menu.addAction("Mở")
+        if open_action is not None:
+            open_action.triggered.connect(self.open_dialog)
+        save_action = app_menu.addAction("Lưu")
+        if save_action is not None:
+            save_action.triggered.connect(self.save_dialog)
+        project_menu = bar.addMenu(self._project_name)
+        if project_menu is None:
+            return
+        files_action = project_menu.addAction("Quản lý dự án và tệp")
+        if files_action is not None:
+            files_action.triggered.connect(self.open_files_window)
+        schematic_menu = bar.addMenu("Sơ đồ")
+        if schematic_menu is None:
+            return
+        jig_action = schematic_menu.addAction("Tạo JIG")
+        if jig_action is not None:
+            jig_action.triggered.connect(self.open_jig_dialog)
+        auto_action = schematic_menu.addAction("Tự sắp xếp")
+        if auto_action is not None:
+            auto_action.triggered.connect(self.auto_layout)
+        number_action = schematic_menu.addAction("Đánh số dây tự động")
+        if number_action is not None:
+            number_action.triggered.connect(self.auto_number_wires)
+        replace_action = schematic_menu.addAction("Tìm & thay thế tín hiệu")
+        if replace_action is not None:
+            replace_action.triggered.connect(self.open_find_replace_dialog)
+        data_menu = bar.addMenu("Dữ liệu")
+        if data_menu is None:
+            return
+        for label, handler in (
+            ("Nhập DXF", self.import_dxf_dialog),
+            ("Nhập Excel", self.import_excel_dialog),
+            ("Xuất DXF", self.export_dxf_dialog),
+            ("Xuất Excel", self.export_excel_dialog),
+            ("Lưu DB", self.save_db_dialog),
+            ("Mở DB", self.open_db_dialog),
+            ("Xuất Netlist", self.export_netlist_dialog),
+            ("Xuất BOM", self.export_bom_dialog),
+            ("Xuất PDF", self.export_pdf_dialog),
+        ):
+            action = data_menu.addAction(label)
+            if action is not None:
+                action.triggered.connect(handler)
+        check_menu = bar.addMenu("Kiểm tra")
+        if check_menu is None:
+            return
+        validate_action = check_menu.addAction("Kiểm tra dữ liệu")
+        if validate_action is not None:
+            validate_action.triggered.connect(self.run_validation)
+        settings_menu = bar.addMenu("Cài đặt")
+        if settings_menu is None:
+            return
+        help_action = settings_menu.addAction("Trợ giúp")
+        if help_action is not None:
+            help_action.triggered.connect(self.show_help)
+
+    def _build_toolbar(self) -> None:
+        toolbar = QToolBar("Chính")
+        self.addToolBar(toolbar)
+        io_button = QToolButton()
+        io_button.setText("Nhập/Xuất")
+        io_menu = QMenu(self)
+        for label, handler in (
+            ("Xuất DXF", self.export_dxf_dialog),
+            ("Nhập DXF", self.import_dxf_dialog),
+            ("Xuất Excel", self.export_excel_dialog),
+            ("Nhập Excel", self.import_excel_dialog),
+            ("Lưu DB", self.save_db_dialog),
+            ("Mở DB", self.open_db_dialog),
+        ):
+            action = io_menu.addAction(label)
+            if action is not None:
+                action.triggered.connect(handler)
+        io_button.setMenu(io_menu)
+        io_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        toolbar.addWidget(io_button)
+        save_button = QAction("Lưu", self)
+        save_button.setShortcut(QKeySequence.StandardKey.Save)
+        save_button.triggered.connect(self.save_dialog)
+        toolbar.addAction(save_button)
+        export_dxf_button = QAction("Xuất DXF", self)
+        export_dxf_button.triggered.connect(self.export_dxf_dialog)
+        toolbar.addAction(export_dxf_button)
+        toolbar.addSeparator()
+        undo_action = self.undo_stack.createUndoAction(self, "Undo")
+        if undo_action is not None:
+            undo_action.setShortcut(QKeySequence.StandardKey.Undo)
+            toolbar.addAction(undo_action)
+        redo_action = self.undo_stack.createRedoAction(self, "Redo")
+        if redo_action is not None:
+            redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+            toolbar.addAction(redo_action)
+        toolbar.addSeparator()
+        wire_action = QAction("Wire mode", self)
+        wire_action.setCheckable(True)
+        wire_action.toggled.connect(self._canvas.set_wire_mode)
+        toolbar.addAction(wire_action)
+        fit_action = QAction("Fit", self)
+        fit_action.triggered.connect(self._canvas.fit)
+        toolbar.addAction(fit_action)
+        toolbar.addSeparator()
+        delete_action = QAction("Xoá", self)
+        delete_action.setShortcut(QKeySequence.StandardKey.Delete)
+        delete_action.triggered.connect(self.delete_selection)
+        toolbar.addAction(delete_action)
+        duplicate_action = QAction("Nhân đôi", self)
+        duplicate_action.setShortcut(QKeySequence("Ctrl+D"))
+        duplicate_action.triggered.connect(self.duplicate_selection)
+        toolbar.addAction(duplicate_action)
+        toolbar.addSeparator()
+        save_action = QAction("Lưu", self)
+        save_action.setShortcut(QKeySequence.StandardKey.Save)
+        save_action.triggered.connect(self.save_dialog)
+        toolbar.addAction(save_action)
+        open_action = QAction("Mở", self)
+        open_action.setShortcut(QKeySequence.StandardKey.Open)
+        open_action.triggered.connect(self.open_dialog)
+        toolbar.addAction(open_action)
+        toolbar.addSeparator()
+        copy_action = QAction("Sao chép", self)
+        copy_action.setShortcut(QKeySequence.StandardKey.Copy)
+        copy_action.triggered.connect(self.copy_selection)
+        toolbar.addAction(copy_action)
+        paste_action = QAction("Dán", self)
+        paste_action.setShortcut(QKeySequence.StandardKey.Paste)
+        paste_action.triggered.connect(self.paste_clipboard)
+        toolbar.addAction(paste_action)
+        toolbar.addSeparator()
+        zoom_sel_action = QAction("Zoom chọn", self)
+        zoom_sel_action.triggered.connect(self._canvas.zoom_to_selection)
+        toolbar.addAction(zoom_sel_action)
+        grid_action = QAction("Lưới", self)
+        grid_action.setCheckable(True)
+        grid_action.setChecked(True)
+        grid_action.toggled.connect(self._canvas.set_grid_visible)
+        toolbar.addAction(grid_action)
+        toolbar.addSeparator()
+        validate_action = QAction("Kiểm tra", self)
+        validate_action.setShortcut(QKeySequence("F5"))
+        validate_action.triggered.connect(self.run_validation)
+        toolbar.addAction(validate_action)
+        align_left_action = QAction("Căn trái", self)
+        align_left_action.triggered.connect(lambda: self.align_selected("left"))
+        toolbar.addAction(align_left_action)
+        align_top_action = QAction("Căn trên", self)
+        align_top_action.triggered.connect(lambda: self.align_selected("top"))
+        toolbar.addAction(align_top_action)
+        auto_layout_action = QAction("Tự sắp xếp", self)
+        auto_layout_action.triggered.connect(self.auto_layout)
+        toolbar.addAction(auto_layout_action)
+        jig_action = QAction("JIG", self)
+        jig_action.triggered.connect(self.open_jig_dialog)
+        toolbar.addAction(jig_action)
+        toolbar.addSeparator()
+        export_png_action = QAction("Xuất PNG", self)
+        export_png_action.triggered.connect(self.export_png_dialog)
+        toolbar.addAction(export_png_action)
+        export_csv_action = QAction("Xuất CSV", self)
+        export_csv_action.triggered.connect(self.export_csv_dialog)
+        toolbar.addAction(export_csv_action)
+        toolbar.addSeparator()
+        self._find_edit = QLineEdit()
+        self._find_edit.setPlaceholderText("Tìm nút...")
+        self._find_edit.setMaximumWidth(150)
+        self._find_edit.returnPressed.connect(self.find_node)
+        toolbar.addWidget(self._find_edit)
+        help_action = QAction("Trợ giúp", self)
+        help_action.setShortcut(QKeySequence("F1"))
+        help_action.triggered.connect(self.show_help)
+        toolbar.addAction(help_action)
+
+    def _on_coords(self, x: float, y: float) -> None:
+        self._coords_label.setText(f"x: {x:.1f} mm  y: {y:.1f} mm")
+
+    def _on_zoom_changed(self, scale: float) -> None:
+        self._zoom_label.setText(f"Zoom: {scale * 100:.0f}%")
+
+    def _wire_length(self, wire: Wire) -> float:
+        """Return the routed length of a wire in millimetres."""
+        start = self._pin_scene_pos(wire.endpoint_a)
+        end = self._pin_scene_pos(wire.endpoint_b)
+        if start is None or end is None:
+            return 0.0
+        points = route_points(start, end, self.wire_bends.get(wire.id))
+        return wire_length(points)
+
+    def _scene(self) -> QGraphicsScene:
+        """Return the canvas scene (never None after construction)."""
+        scene = self._canvas.scene()
+        assert scene is not None
+        return scene
+
+    def _status(self, message: str) -> None:
+        """Show a message in the status bar when it exists."""
+        bar = self.statusBar()
+        if bar is not None:
+            bar.showMessage(message)
+
+    # ------------------------------------------------------------- model ops
+    def insert_node(self, node: Node, x: float, y: float) -> None:
+        """Add a node to the models and render it."""
+        self.project.nodes[node.id] = node
+        self.layout_model.set(node.id, x, y)
+        item = NodeItem(
+            node, on_moved=self._on_node_item_moved, on_move_finished=self._on_node_move_finished
+        )
+        item.setPos(x, y)
+        self._scene().addItem(item)
+        self._node_items[node.id] = item
+        self._refresh_tables()
+
+    def remove_node(self, node_id: str) -> None:
+        """Remove a node, its wires and its item."""
+        for wire in self.project.wires_for_node(node_id):
+            self.remove_wire(wire.id)
+        item = self._node_items.pop(node_id, None)
+        if item is not None:
+            self._scene().removeItem(item)
+        self.project.nodes.pop(node_id, None)
+        self.layout_model.remove(node_id)
+        self._refresh_tables()
+
+    def insert_wire(self, wire: Wire) -> None:
+        """Add a wire to the models and render it."""
+        self.project.wires[wire.id] = wire
+        item = WireItem(wire.id)
+        self._scene().addItem(item)
+        self._wire_items[wire.id] = item
+        self.refresh_wire(wire.id)
+        self._refresh_tables()
+
+    def remove_wire(self, wire_id: str) -> None:
+        """Remove a wire and its item."""
+        item = self._wire_items.pop(wire_id, None)
+        if item is not None:
+            self._scene().removeItem(item)
+        self.project.wires.pop(wire_id, None)
+        self.wire_bends.pop(wire_id, None)
+        self._refresh_tables()
+
+    def set_node_position(self, node_id: str, x: float, y: float) -> None:
+        """Move a node (layout + item); wires follow via the item callback."""
+        self.layout_model.set(node_id, x, y)
+        item = self._node_items.get(node_id)
+        if item is not None:
+            item.setPos(x, y)
+
+    def set_node_name(self, node_id: str, name: str) -> None:
+        """Rename a node and re-render it."""
+        node = self.project.nodes.get(node_id)
+        if node is None:
+            return
+        node.name = name
+        item = self._node_items.get(node_id)
+        if item is not None:
+            self._scene().removeItem(item)
+            replacement = NodeItem(
+                node,
+                on_moved=self._on_node_item_moved,
+                on_move_finished=self._on_node_move_finished,
+            )
+            x, y = self.layout_model.get(node_id)
+            replacement.setPos(x, y)
+            self._scene().addItem(replacement)
+            self._node_items[node_id] = replacement
+        self._refresh_tables()
+
+    def set_wire_field(self, wire_id: str, field: str, value: str) -> None:
+        """Set one wire attribute and refresh its label."""
+        wire = self.project.wires.get(wire_id)
+        if wire is None:
+            return
+        setattr(wire, field, value)
+        self.refresh_wire(wire_id)
+        self._refresh_tables()
+        if self._properties.isVisible():
+            self._properties.show_wire(
+                wire,
+                self.project.endpoint_label(wire.endpoint_a),
+                self.project.endpoint_label(wire.endpoint_b),
+                self.wire_bends.get(wire_id),
+            )
+
+    def set_wire_bend(self, wire_id: str, mid_x: float | None) -> None:
+        """Set or clear the bend point of a wire."""
+        if mid_x is None:
+            self.wire_bends.pop(wire_id, None)
+        else:
+            self.wire_bends[wire_id] = mid_x
+        self.refresh_wire(wire_id)
+
+    # ------------------------------------------------------------- rendering
+    def _pin_scene_pos(self, endpoint: Endpoint) -> tuple[float, float] | None:
+        item = self._node_items.get(endpoint.node_id)
+        if item is None:
+            return None
+        for pin_item in item.pins:
+            if pin_item.pin_id == endpoint.pin_id:
+                pos = pin_item.scenePos()
+                return pos.x(), pos.y()
+        return None
+
+    def refresh_wire(self, wire_id: str) -> None:
+        """Recompute the route and label of one wire."""
+        wire = self.project.wires.get(wire_id)
+        item = self._wire_items.get(wire_id)
+        if wire is None or item is None:
+            return
+        start = self._pin_scene_pos(wire.endpoint_a)
+        end = self._pin_scene_pos(wire.endpoint_b)
+        if start is None or end is None:
+            return
+        points = route_points(start, end, self.wire_bends.get(wire_id))
+        item.set_route(points, format_wire_label(wire))
+        item.set_color(wire.color)
+
+    def refresh_all_wires(self) -> None:
+        """Recompute every wire route."""
+        for wire_id in list(self._wire_items):
+            self.refresh_wire(wire_id)
+
+    def _on_node_item_moved(self, item: NodeItem) -> None:
+        self.layout_model.set(item.node_id, item.pos().x(), item.pos().y())
+        for wire in self.project.wires_for_node(item.node_id):
+            self.refresh_wire(wire.id)
+
+    def _on_node_move_finished(
+        self, node_id: str, old: tuple[float, float], new: tuple[float, float]
+    ) -> None:
+        self.undo_stack.push(MoveNodeCommand(self, node_id, old, new))
+
+    def _refresh_tables(self) -> None:
+        pin_rows: list[tuple[str, str, str, str, str, str, str, str]] = []
+        for node in self.project.nodes.values():
+            for pin in node.pins:
+                wire_label = ""
+                colour = ""
+                wire_type = ""
+                pin_length = ""
+                for wire in self.project.wires.values():
+                    if (
+                        wire.endpoint_a.node_id == node.id and wire.endpoint_a.pin_id == pin.id
+                    ) or (wire.endpoint_b.node_id == node.id and wire.endpoint_b.pin_id == pin.id):
+                        wire_label = format_wire_label(wire)
+                        colour = wire.color
+                        wire_type = wire.wire_type
+                        pin_length = f"{self._wire_length(wire):.1f}"
+                        break
+                pin_rows.append(
+                    (
+                        node.id,
+                        node.name,
+                        pin.code,
+                        pin.signal_name,
+                        wire_label,
+                        colour,
+                        wire_type,
+                        pin_length,
+                    )
+                )
+        fill_pin_table(self._pin_table, pin_rows)
+        wire_rows: list[tuple[str, str, str, str, str]] = []
+        total_length = 0.0
+        for wire in self.project.wires.values():
+            length = self._wire_length(wire)
+            total_length += length
+            wire_rows.append(
+                (
+                    wire.id,
+                    format_wire_label(wire),
+                    self.project.endpoint_label(wire.endpoint_a),
+                    self.project.endpoint_label(wire.endpoint_b),
+                    f"{length:.1f}",
+                )
+            )
+        fill_wire_table(self._wire_table, wire_rows)
+        self._stats_label.setText(
+            f"{len(self.project.nodes)} nút · {len(self.project.wires)} dây · {total_length:.0f} mm"
+        )
+
+    # -------------------------------------------------------------- actions
+    def on_drop(self, kind: str, x: float, y: float) -> None:
+        """Handle a palette drop: create the node at the nearest free spot (F7)."""
+        node = Node(
+            id=new_id(),
+            kind=kind,
+            name=kind,
+            pins=[
+                Pin(id=new_id(), code=code, signal_name=signal)
+                for code, signal in DEFAULT_PINS[kind]
+            ],
+        )
+        free_x, free_y = find_free_position(self.project, self.layout_model, node, x, y)
+        self.undo_stack.push(AddNodeCommand(self, node, free_x, free_y))
+        self._status(f"Đã thả {kind} tại ({free_x:.0f}, {free_y:.0f}) mm")
+
+    def create_wire(self, pin_a: PinItem, pin_b: PinItem) -> None:
+        """Create a wire between two clicked pins (F2)."""
+        if pin_a.node_id == pin_b.node_id and pin_a.pin_id == pin_b.pin_id:
+            return
+        wire = Wire(
+            id=new_id(),
+            endpoint_a=Endpoint(pin_a.node_id, pin_a.pin_id),
+            endpoint_b=Endpoint(pin_b.node_id, pin_b.pin_id),
+        )
+        self.undo_stack.push(AddWireCommand(self, wire))
+        self._status("Đã nối dây")
+
+    def edit_wire_field(self, wire_id: str, field: str, value: str) -> None:
+        """Push an undoable wire-field edit."""
+        wire = self.project.wires.get(wire_id)
+        if wire is None:
+            return
+        old = str(getattr(wire, field))
+        if old == value:
+            return
+        self.undo_stack.push(EditWireFieldCommand(self, wire_id, field, old, value))
+
+    def edit_node_name(self, node_id: str, name: str) -> None:
+        """Push an undoable node rename."""
+        node = self.project.nodes.get(node_id)
+        if node is None or node.name == name:
+            return
+        self.undo_stack.push(EditNodeNameCommand(self, node_id, node.name, name))
+
+    def edit_wire_bend(self, wire_id: str, mid_x: float) -> None:
+        """Push an undoable bend-point edit."""
+        old = self.wire_bends.get(wire_id)
+        if old is not None and abs(old - mid_x) < 1e-9:
+            return
+        self.undo_stack.push(SetWireBendCommand(self, wire_id, old, mid_x))
+
+    def delete_selection(self) -> None:
+        """Delete selected nodes and wires (undoable)."""
+        node_ids = [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+        wire_ids = [
+            item.wire_id for item in self._scene().selectedItems() if isinstance(item, WireItem)
+        ]
+        if not node_ids and not wire_ids:
+            return
+        nodes = [
+            (self.project.nodes[node_id], *self.layout_model.get(node_id))
+            for node_id in node_ids
+            if node_id in self.project.nodes
+        ]
+        wires: list[Wire] = []
+        seen: set[str] = set()
+        for wire_id in wire_ids:
+            wire = self.project.wires.get(wire_id)
+            if wire is not None and wire.id not in seen:
+                wires.append(wire)
+                seen.add(wire.id)
+        for node_id in node_ids:
+            for wire in self.project.wires_for_node(node_id):
+                if wire.id not in seen:
+                    wires.append(wire)
+                    seen.add(wire.id)
+        self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires))
+        self._status("Đã xoá đối tượng")
+
+    def duplicate_selection(self) -> None:
+        """Duplicate the first selected node at the nearest free spot (F4)."""
+        for item in self._scene().selectedItems():
+            if isinstance(item, NodeItem):
+                source = self.project.nodes.get(item.node_id)
+                if source is None:
+                    return
+                clone = Node(
+                    id=new_id(),
+                    kind=source.kind,
+                    name=f"{source.name} (copy)",
+                    pins=[
+                        Pin(id=new_id(), code=pin.code, signal_name=pin.signal_name)
+                        for pin in source.pins
+                    ],
+                )
+                x, y = self.layout_model.get(source.id)
+                free_x, free_y = find_free_position(
+                    self.project, self.layout_model, clone, x + 20.0, y + 20.0
+                )
+                self.undo_stack.push(DuplicateNodeCommand(self, clone, free_x, free_y))
+                self._status("Đã nhân đôi nút")
+                return
+
+    # ------------------------------------------------------------- selection
+    def _on_selection_changed(self) -> None:
+        selected = self._scene().selectedItems()
+        node_items = [item for item in selected if isinstance(item, NodeItem)]
+        wire_items = [item for item in selected if isinstance(item, WireItem)]
+        if len(wire_items) == 1 and not node_items:
+            wire = self.project.wires.get(wire_items[0].wire_id)
+            if wire is not None:
+                self._properties.show_wire(
+                    wire,
+                    self.project.endpoint_label(wire.endpoint_a),
+                    self.project.endpoint_label(wire.endpoint_b),
+                    self.wire_bends.get(wire.id),
+                )
+                row = row_for_id(self._wire_table, wire.id)
+                if row >= 0:
+                    self._wire_table.selectRow(row)
+            return
+        if len(node_items) == 1 and not wire_items:
+            node = self.project.nodes.get(node_items[0].node_id)
+            if node is not None:
+                self._properties.show_node(node.id, node.name)
+                row = row_for_id(self._pin_table, node.id)
+                if row >= 0:
+                    self._pin_table.selectRow(row)
+            return
+        self._properties.clear()
+
+    def select_node_on_canvas(self, node_id: str) -> None:
+        """Select a node item from the pin table (F5)."""
+        item = self._node_items.get(node_id)
+        if item is None:
+            return
+        self._scene().clearSelection()
+        item.setSelected(True)
+        self._canvas.ensureVisible(item)
+
+    def select_wire_on_canvas(self, wire_id: str) -> None:
+        """Select a wire item from the wire table (F5)."""
+        item = self._wire_items.get(wire_id)
+        if item is None:
+            return
+        self._scene().clearSelection()
+        item.setSelected(True)
+        self._canvas.ensureVisible(item)
+
+    # ------------------------------------------------------ professional ops
+    def copy_selection(self) -> None:
+        """Copy selected nodes and the wires between them (Ctrl+C)."""
+        node_ids = [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+        if not node_ids:
+            self._status("Chọn nút trước khi sao chép")
+            return
+        nodes = [
+            (self.project.nodes[nid], self.layout_model.get(nid))
+            for nid in node_ids
+            if nid in self.project.nodes
+        ]
+        wires = [
+            wire
+            for wire in self.project.wires.values()
+            if wire.endpoint_a.node_id in node_ids and wire.endpoint_b.node_id in node_ids
+        ]
+        self._clipboard = (nodes, wires)
+        self._status(f"Đã sao chép {len(nodes)} nút, {len(wires)} dây")
+
+    def paste_clipboard(self) -> None:
+        """Paste copied nodes with new UUIDs at the nearest free spots (Ctrl+V)."""
+        if self._clipboard is None:
+            self._status("Clipboard trống")
+            return
+        nodes, wires = self._clipboard
+        id_map: dict[str, str] = {}
+        pin_map: dict[str, str] = {}
+        new_nodes: list[tuple[Node, float, float]] = []
+        for node, (x, y) in nodes:
+            clone = Node(id=new_id(), kind=node.kind, name=f"{node.name} (copy)", pins=[])
+            id_map[node.id] = clone.id
+            for pin in node.pins:
+                new_pin = Pin(id=new_id(), code=pin.code, signal_name=pin.signal_name)
+                pin_map[pin.id] = new_pin.id
+                clone.pins.append(new_pin)
+            free_x, free_y = find_free_position(
+                self.project, self.layout_model, clone, x + 20.0, y + 20.0
+            )
+            new_nodes.append((clone, free_x, free_y))
+        new_wires: list[Wire] = []
+        for wire in wires:
+            new_wires.append(
+                Wire(
+                    id=new_id(),
+                    endpoint_a=Endpoint(
+                        id_map[wire.endpoint_a.node_id], pin_map[wire.endpoint_a.pin_id]
+                    ),
+                    endpoint_b=Endpoint(
+                        id_map[wire.endpoint_b.node_id], pin_map[wire.endpoint_b.pin_id]
+                    ),
+                    wire_number=wire.wire_number,
+                    segment_ref=wire.segment_ref,
+                    cross_section=wire.cross_section,
+                    color=wire.color,
+                    wire_type=wire.wire_type,
+                )
+            )
+        self.undo_stack.push(PasteCommand(self, new_nodes, new_wires))
+        self._status(f"Đã dán {len(new_nodes)} nút, {len(new_wires)} dây")
+
+    def run_validation(self) -> None:
+        """Run the data checks and fill the validation tab (F5)."""
+        issues = validate_project(self.project)
+        fill_validation_panel(self._validation_panel, issues)
+        errors = sum(1 for issue in issues if issue.severity == "ERROR")
+        warnings = sum(1 for issue in issues if issue.severity == "WARNING")
+        self._status(f"Kiểm tra: {errors} lỗi, {warnings} cảnh báo")
+
+    def align_selected(self, mode: str) -> None:
+        """Align 2+ selected nodes to the left edge or the top edge."""
+        node_ids = [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+        if len(node_ids) < 2:
+            self._status("Cần chọn ít nhất 2 nút để căn chỉnh")
+            return
+        positions = [(nid, self.layout_model.get(nid)) for nid in node_ids]
+        if mode == "left":
+            target = min(x for _, (x, _) in positions)
+            moves = [(nid, old, (target, old[1])) for nid, old in positions]
+        else:
+            target = min(y for _, (_, y) in positions)
+            moves = [(nid, old, (old[0], target)) for nid, old in positions]
+        self.undo_stack.push(AlignNodesCommand(self, moves))
+
+    def auto_layout(self) -> None:
+        """Arrange every node in a 4-column grid (undoable)."""
+        node_ids = list(self.project.nodes)
+        if not node_ids:
+            return
+        moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+        for index, nid in enumerate(node_ids):
+            col = index % 4
+            row = index // 4
+            new = (40.0 + col * 260.0, 40.0 + row * 200.0)
+            moves.append((nid, self.layout_model.get(nid), new))
+        self.undo_stack.push(AlignNodesCommand(self, moves, "Tự sắp xếp"))
+        self._canvas.fit()
+        self._status("Đã tự sắp xếp các nút")
+
+    def export_png_dialog(self) -> None:
+        """Ask for a path and export the schematic as PNG."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất PNG", "", "PNG (*.png)")
+        if path:
+            ok = self.export_png(Path(path))
+            self._status(f"Xuất PNG: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_png(self, path: Path) -> bool:
+        """Render the whole schematic to a PNG file."""
+        scene = self._scene()
+        rect = scene.itemsBoundingRect()
+        if rect.isEmpty():
+            return False
+        rect = rect.adjusted(-20.0, -20.0, 20.0, 20.0)
+        image = QImage(
+            int(rect.width() * 2),
+            int(rect.height() * 2),
+            QImage.Format.Format_ARGB32,
+        )
+        image.fill(QColor(COLOR_BG))
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        scene.render(painter, QRectF(image.rect()), rect)
+        painter.end()
+        return image.save(str(path))
+
+    # -------------------------------------------------- find / menu / export
+    def find_node(self) -> None:
+        """Select the first node whose name contains the search text."""
+        text = self._find_edit.text().strip().lower()
+        if not text:
+            return
+        for node in self.project.nodes.values():
+            if text in node.name.lower():
+                self.select_node_on_canvas(node.id)
+                self._status(f"Tìm thấy: {node.name}")
+                return
+        self._status(f"Không tìm thấy nút chứa '{text}'")
+
+    def build_context_menu(self) -> QMenu:
+        """Build the right-click menu (tests call this without exec)."""
+        menu = QMenu(self)
+        entries = [
+            ("Sao chép", self.copy_selection),
+            ("Dán", self.paste_clipboard),
+            (None, None),
+            ("Nhân đôi", self.duplicate_selection),
+            ("Xoá", self.delete_selection),
+            (None, None),
+            ("Zoom chọn", self._canvas.zoom_to_selection),
+            ("Kiểm tra", self.run_validation),
+        ]
+        for label, handler in entries:
+            if label is None:
+                menu.addSeparator()
+                continue
+            action = menu.addAction(label)
+            if action is not None and handler is not None:
+                action.triggered.connect(handler)
+        return menu
+
+    def show_context_menu(self, global_pos: Any) -> None:
+        """Show the right-click menu at *global_pos*."""
+        menu = self.build_context_menu()
+        menu.exec(global_pos)
+
+    def export_csv_dialog(self) -> None:
+        """Ask for a path and export the wire list as CSV."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất CSV", "", "CSV (*.csv)")
+        if path:
+            ok = self.export_csv(Path(path))
+            self._status(f"Xuất CSV: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_csv(self, path: Path) -> bool:
+        """Write the wire list as CSV (UTF-8 with BOM so Excel opens it)."""
+        import csv
+
+        try:
+            with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(
+                    [
+                        "Nhãn",
+                        "Từ",
+                        "Tới",
+                        "Số đoạn",
+                        "Tiết diện",
+                        "Màu",
+                        "Loại dây",
+                        "Dài (mm)",
+                    ]
+                )
+                for wire in self.project.wires.values():
+                    writer.writerow(
+                        [
+                            format_wire_label(wire),
+                            self.project.endpoint_label(wire.endpoint_a),
+                            self.project.endpoint_label(wire.endpoint_b),
+                            wire.segment_ref,
+                            wire.cross_section,
+                            wire.color,
+                            wire.wire_type,
+                            f"{self._wire_length(wire):.1f}",
+                        ]
+                    )
+            return True
+        except OSError:
+            return False
+
+    def show_help(self) -> None:
+        """Show the shortcut help dialog (F1)."""
+        QMessageBox.information(
+            self,
+            "Phím tắt — MS EES UI-1",
+            "Space + kéo trái: pan\n"
+            "Chuột trái kéo nền: pan\n"
+            "Ctrl + kéo: chọn khung\n"
+            "Lăn chuột: zoom\n"
+            "Wire mode: click pin → click pin, hoặc kéo pin → pin\n"
+            "Ctrl+C / Ctrl+V: sao chép / dán\n"
+            "Ctrl+D: nhân đôi\n"
+            "Delete: xoá\n"
+            "F5: kiểm tra dữ liệu\n"
+            "F1: trợ giúp\n"
+            "Ctrl+Z / Ctrl+Y: undo / redo",
+        )
+
+    # ---------------------------------------------------------- DXF / Excel
+    def export_dxf_dialog(self) -> None:
+        """Ask for a path and export the schematic as DXF."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất DXF", "", "DXF (*.dxf)")
+        if path:
+            ok = self.export_dxf(Path(path))
+            self._status(f"Xuất DXF: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_dxf(self, path: Path) -> bool:
+        """Write the schematic to a DXF file (mm units)."""
+        try:
+            export_dxf(self.project, self.layout_model, self.wire_bends, path)
+            self._registry.add(path.name, ROLE_EXPORT, "DXF", source=str(path))
+            return True
+        except OSError:
+            return False
+
+    def import_dxf_dialog(self) -> None:
+        """Ask for a path and import wires from a DXF file."""
+        path, _ = QFileDialog.getOpenFileName(self, "Nhập DXF", "", "DXF (*.dxf)")
+        if path:
+            wires, report = self.import_dxf(Path(path))
+            self._status(
+                f"Nhập DXF: {report.wires_created} dây, {report.skipped} bỏ qua,"
+                f" {len(report.unsupported)} không hỗ trợ"
+            )
+
+    def import_dxf(self, path: Path) -> tuple[list[Wire], Any]:
+        """Import wires from a DXF file into the current project (undoable)."""
+        wires, report = import_dxf(path, self.project, self.layout_model)
+        for wire in wires:
+            self.undo_stack.push(AddWireCommand(self, wire))
+        self._registry.add(path.name, ROLE_IMPORT_CAD, "DXF", source=str(path))
+        return wires, report
+
+    def export_excel_dialog(self) -> None:
+        """Ask for a path and export the pin/wire tables as XLSX."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất Excel", "", "Excel (*.xlsx)")
+        if path:
+            ok = self.export_excel(Path(path))
+            self._status(f"Xuất Excel: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_excel(self, path: Path) -> bool:
+        """Write the pin and wire tables to an XLSX file."""
+        try:
+            export_xlsx(self.project, self.layout_model, path)
+            self._registry.add(path.name, ROLE_EXPORT, "Excel", source=str(path))
+            return True
+        except OSError:
+            return False
+
+    def import_excel_dialog(self) -> None:
+        """Ask for a path and load a project from an XLSX file."""
+        path, _ = QFileDialog.getOpenFileName(self, "Nhập Excel", "", "Excel (*.xlsx)")
+        if path:
+            self.import_excel(Path(path))
+            self._status(
+                f"Nhập Excel: {len(self.project.nodes)} nút, {len(self.project.wires)} dây"
+            )
+
+    def import_excel(self, path: Path) -> None:
+        """Replace the current project with the one read from an XLSX file."""
+        project, layout = import_xlsx(path)
+        self._load_project(project, layout, {})
+        self._registry.add(path.name, ROLE_IMPORT, "Excel", source=str(path))
+
+    # ------------------------------------------------------------ JIG / DB
+    def open_jig_dialog(self) -> None:
+        """Ask which ECUs to keep and derive the JIG view."""
+        dialog = JigDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.create_jig_view(dialog.selected_ecu_ids())
+
+    def open_new_project_dialog(self) -> None:
+        """Open the New Project dialog and apply the chosen settings."""
+        dialog = NewProjectDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            settings = dialog.settings()
+            self._project_name = settings.project_name
+            self._registry = FileRegistry(self._project_name)
+            self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
+            self.setWindowTitle(f"MS EES — {self._project_name} (UI-1)")
+            self._status(
+                f"Dự án mới: {settings.project_name} ({settings.project_type},"
+                f" {settings.data_source}, layout {settings.layout_mode})"
+            )
+
+    def open_files_window(self) -> FilesWindow:
+        """Open the project/file management window."""
+        window = FilesWindow(self._registry, [self._project_name, "Jig_SGC_MHU", "Harness_Demo"])
+        window.show()
+        return window
+
+    def create_jig_view(self, ecu_ids: list[str]) -> JigWindow | None:
+        """Derive a JIG view and open it in a new window (original untouched)."""
+        if not ecu_ids:
+            self._status("Chọn ít nhất một ECU")
+            return None
+        result = derive_jig(self.project, self.layout_model, ecu_ids)
+        jig_window = JigWindow(self._project_name, result, on_reselect=self.open_jig_dialog)
+        jig_window.show()
+        self._status(
+            f"JIG: {len(result.entries)} mục, {result.external_count} breakout,"
+            f" {len(result.warnings)} cảnh báo"
+        )
+        return jig_window
+
+    def save_db_dialog(self) -> None:
+        """Ask for a path and save the project to a SQLite database."""
+        path, _ = QFileDialog.getSaveFileName(self, "Lưu DB", "", "MS EES DB (*.msees *.db)")
+        if path:
+            ok = self.save_db(Path(path))
+            self._status(f"Lưu DB: {path} ({'OK' if ok else 'LỖI'})")
+
+    def save_db(self, path: Path) -> bool:
+        """Write the project to a SQLite file."""
+        try:
+            save_project_db(self.project, self.layout_model, self.wire_bends, path)
+            return True
+        except OSError:
+            return False
+
+    def open_db_dialog(self) -> None:
+        """Ask for a path and open a project from a SQLite database."""
+        path, _ = QFileDialog.getOpenFileName(self, "Mở DB", "", "MS EES DB (*.msees *.db)")
+        if path:
+            self.open_db(Path(path))
+            self._status(f"Mở DB: {len(self.project.nodes)} nút, {len(self.project.wires)} dây")
+
+    def open_db(self, path: Path) -> None:
+        """Replace the current project with the one read from a SQLite file."""
+        project, layout, bends = load_project_db(path)
+        self._load_project(project, layout, bends)
+
+    # ------------------------------------------------- similar-app features
+    def auto_number_wires(self) -> None:
+        """Number wires without a segment ref as 912/1, 912/2, ... (EPLAN-style)."""
+        existing = {wire.segment_ref for wire in self.project.wires.values() if wire.segment_ref}
+        counter = 1
+        numbered = 0
+        for wire in self.project.wires.values():
+            if wire.segment_ref or wire.wire_number:
+                continue
+            while f"912/{counter}" in existing:
+                counter += 1
+            self.undo_stack.push(
+                EditWireFieldCommand(
+                    self, wire.id, "segment_ref", wire.segment_ref, f"912/{counter}"
+                )
+            )
+            existing.add(f"912/{counter}")
+            numbered += 1
+        self._status(f"Đã đánh số {numbered} dây")
+
+    def open_find_replace_dialog(self) -> None:
+        """Open the find & replace dialog for signal names."""
+        dialog = FindReplaceDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            find_text, replace_text = dialog.values()
+            count = self.replace_signal(find_text, replace_text)
+            self._status(f"Đã thay {count} tín hiệu")
+
+    def replace_signal(self, find_text: str, replace_text: str) -> int:
+        """Replace a signal name in every pin; returns the number replaced."""
+        if not find_text:
+            return 0
+        count = 0
+        for node in self.project.nodes.values():
+            for pin in node.pins:
+                if find_text in pin.signal_name:
+                    pin.signal_name = pin.signal_name.replace(find_text, replace_text)
+                    count += 1
+        if count:
+            self._refresh_tables()
+            self._refresh_history()
+        return count
+
+    def export_netlist_dialog(self) -> None:
+        """Ask for a path and export the netlist as JSON."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất Netlist", "", "JSON (*.json)")
+        if path:
+            ok = self.export_netlist(Path(path))
+            self._status(f"Xuất Netlist: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_netlist(self, path: Path) -> bool:
+        """Write the netlist to a JSON file."""
+        try:
+            export_netlist(self.project, path)
+            self._registry.add(path.name, ROLE_EXPORT, "JSON", source=str(path))
+            return True
+        except OSError:
+            return False
+
+    def export_bom_dialog(self) -> None:
+        """Ask for a path and export the BOM as XLSX."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất BOM", "", "Excel (*.xlsx)")
+        if path:
+            ok = self.export_bom(Path(path))
+            self._status(f"Xuất BOM: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_bom(self, path: Path) -> bool:
+        """Write the BOM (connectors, wires, summary) to an XLSX file."""
+        try:
+            export_bom(self.project, path)
+            self._registry.add(path.name, ROLE_EXPORT, "Excel", source=str(path))
+            return True
+        except OSError:
+            return False
+
+    def export_pdf_dialog(self) -> None:
+        """Ask for a path and export the schematic as PDF."""
+        path, _ = QFileDialog.getSaveFileName(self, "Xuất PDF", "", "PDF (*.pdf)")
+        if path:
+            ok = self.export_pdf(Path(path))
+            self._status(f"Xuất PDF: {path} ({'OK' if ok else 'LỖI'})")
+
+    def export_pdf(self, path: Path) -> bool:
+        """Write the schematic to a PDF with a title block."""
+        try:
+            export_pdf(
+                self.project,
+                self.layout_model,
+                self.wire_bends,
+                path,
+                project_name=self._project_name,
+            )
+            self._registry.add(path.name, ROLE_EXPORT, "PDF", source=str(path))
+            return True
+        except OSError:
+            return False
+
+    def _refresh_history(self) -> None:
+        """Fill the undo-history dock from the undo stack."""
+        self._history_list.clear()
+        for index in range(self.undo_stack.count()):
+            self._history_list.addItem(f"{index + 1}. {self.undo_stack.text(index)}")
+        if self.undo_stack.count():
+            self._history_list.setCurrentRow(self.undo_stack.index() - 1)
+
+    def show_history_dock(self) -> None:
+        """Show the undo-history dock."""
+        self._history_dock.show()
+
+    # ------------------------------------------------------------- file ops
+    def save_dialog(self) -> None:
+        """Ask for a path and save the project."""
+        path, _ = QFileDialog.getSaveFileName(self, "Lưu dự án", "", "MS EES UI-1 (*.json)")
+        if path:
+            self.save_to(Path(path))
+
+    def open_dialog(self) -> None:
+        """Ask for a path and open a project."""
+        path, _ = QFileDialog.getOpenFileName(self, "Mở dự án", "", "MS EES UI-1 (*.json)")
+        if path:
+            self.open_from(Path(path))
+
+    def save_to(self, path: Path) -> None:
+        """Save the project to *path* (F9)."""
+        save_project(self.project, self.layout_model, self.wire_bends, path)
+        self._current_path = path
+        self._status(f"Đã lưu: {path}")
+
+    def open_from(self, path: Path) -> None:
+        """Open a project from *path* (F9)."""
+        project, layout, bends = load_project(path)
+        self._load_project(project, layout, bends)
+        self._current_path = path
+        self._status(f"Đã mở: {path}")
+
+    def _load_project(
+        self,
+        project: Project,
+        layout: LayoutModel,
+        bends: dict[str, float],
+    ) -> None:
+        """Replace the current project and render it."""
+        self._clear_all()
+        self.project = project
+        self.layout_model = layout
+        self.wire_bends = bends
+        for node in project.nodes.values():
+            x, y = layout.get(node.id)
+            item = NodeItem(
+                node,
+                on_moved=self._on_node_item_moved,
+                on_move_finished=self._on_node_move_finished,
+            )
+            item.setPos(x, y)
+            self._scene().addItem(item)
+            self._node_items[node.id] = item
+        for wire in project.wires.values():
+            wire_item = WireItem(wire.id)
+            self._scene().addItem(wire_item)
+            self._wire_items[wire.id] = wire_item
+        self.refresh_all_wires()
+        self._refresh_tables()
+        self.undo_stack.clear()
+
+    def load_project(
+        self,
+        project: Project,
+        layout: LayoutModel,
+        bends: dict[str, float],
+    ) -> None:
+        """Load a project into this window (public, used by the JIG view)."""
+        self._load_project(project, layout, bends)
+
+    def _clear_all(self) -> None:
+        self._scene().clear()
+        self._node_items.clear()
+        self._wire_items.clear()
+        self.project = Project()
+        self.layout_model = LayoutModel()
+        self.wire_bends = {}
+
+    # ------------------------------------------------------------- helpers
+    @property
+    def canvas(self) -> CanvasView:
+        """Return the canvas view (tests and demo)."""
+        return self._canvas
+
+    @property
+    def wire_table(self) -> WireTable:
+        """Return the wire table (tests)."""
+        return self._wire_table
+
+    @property
+    def pin_table(self) -> PinTable:
+        """Return the pin table (tests)."""
+        return self._pin_table
+
+    @property
+    def validation_panel(self) -> ValidationPanel:
+        """Return the validation panel (tests)."""
+        return self._validation_panel
+
+    @property
+    def stats_label(self) -> QLabel:
+        """Return the statistics label (tests)."""
+        return self._stats_label
+
+    @property
+    def zoom_label(self) -> QLabel:
+        """Return the zoom label (tests)."""
+        return self._zoom_label
+
+    @property
+    def find_edit(self) -> QLineEdit:
+        """Return the find box (tests)."""
+        return self._find_edit
+
+    def node_items(self) -> list[NodeItem]:
+        """Return every node item on the canvas (tests)."""
+        return list(self._node_items.values())
+
+    def node_item(self, node_id: str) -> NodeItem | None:
+        """Return the graphics item of a node (tests)."""
+        return self._node_items.get(node_id)
+
+    def wire_item(self, wire_id: str) -> WireItem | None:
+        """Return the graphics item of a wire (tests)."""
+        return self._wire_items.get(wire_id)
+
+    def node_rects(self) -> list[tuple[float, float, float, float]]:
+        """Return every node rectangle in scene coordinates (A1 test)."""
+        rects: list[tuple[float, float, float, float]] = []
+        for node in self.project.nodes.values():
+            x, y = self.layout_model.get(node.id)
+            width, height = node_size(node)
+            rects.append((x, y, width, height))
+        return rects
+
+    def unused(self, value: Any) -> None:
+        """Placeholder to keep the Any import meaningful for linters."""
+        _ = value

@@ -1,0 +1,5 @@
+# Log: dependency check — 2026-12-20 19:06:44 (UTC+7)
+# Command: .venv/Scripts/python.exe tools/check_dependencies.py
+Scanned 36 Python files under C:\Users\sangnm5\PycharmProjects\MS EES\src\msees
+OK: no dependency rule violations (R1-R4)
+# ExitCode: 0

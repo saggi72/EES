@@ -1,0 +1,7 @@
+# Log: UI-1 demo screenshot — 2026-12-20 20:40:24 (UTC+7)
+# Command: .venv/Scripts/python.exe tools/ui1_demo.py --screenshot docs/reports/ui1-demo.png
+screenshot saved: docs\reports\ui1-demo.png (ok=True)
+# ExitCode: 0
+# Attempt 2 (header fix) — 2026-12-20 20:40:40 (UTC+7)
+screenshot saved: docs\reports\ui1-demo.png (ok=True)
+# ExitCode: 0

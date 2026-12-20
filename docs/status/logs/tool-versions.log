@@ -1,0 +1,7 @@
+# Log: tool versions — 2026-12-20 18:48:05 (UTC+7)
+Python 3.12.3
+ruff 0.17.8
+mypy 2.5.0 (compiled: no)
+pytest 9.2.0
+Version: 7.1.0
+git version 2.45.1.windows.1

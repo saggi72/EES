@@ -1,0 +1,11 @@
+# Log: verify templates load (attempt 2) — 2026-12-20 21:11:27 (UTC+7)
+excel_nodes=5
+excel_wires=3
+excel_layout_positions=5
+excel_kinds=CONNECTOR,ECU,FUSE,MASS,SPLICE
+dxf_total_entities=28
+dxf_wires_created=2
+dxf_skipped=0
+dxf_unsupported=26
+templates_ok=True
+# ExitCode: 0

@@ -1,0 +1,21 @@
+# Log: SPK-006 packaging attempt — 2026-12-20 20:23:13 (UTC+7)
+# PyInstaller: Plan §10.5 Packaging OPEN (SPK-006)
+Using cached altgraph-0.17.5-py2.py3-none-any.whl (21 kB)
+Installing collected packages: altgraph, setuptools, pywin32-ctypes, pyinstaller-hooks-contrib, pefile, pyinstaller
+Successfully installed altgraph-0.17.5 pefile-2024.8.26 pyinstaller-6.22.3 pyinstaller-hooks-contrib-2026.11 pywin32-ctypes-0.2.3 setuptools-84.2.1
+# ExitCode install: 0
+# Build attempt — 2026-12-20 20:23:40 (UTC+7)
+# Command: pyinstaller --onefile --console --name msees-probe --distpath build/dist --workpath build/work --specpath build tools/packaging_probe.py
+8214 INFO: Copying 0 resources to EXE
+8214 INFO: Embedding manifest in EXE
+8726 INFO: Appending PKG archive to EXE
+8739 INFO: Fixing EXE headers
+19511 INFO: Building EXE from EXE-00.toc completed successfully.
+19513 INFO: Build complete! The results are available in: C:\Users\sangnm5\PycharmProjects\MS EES\build\dist
+# ExitCode build: 0
+# Run exe:
+msees_version=0.0.0
+25.4mm_in_inch=1.0
+# ExitCode run: 0
+# Exe size:
+8033334 bytes

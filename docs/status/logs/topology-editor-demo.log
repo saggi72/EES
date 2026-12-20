@@ -1,0 +1,18 @@
+# Log: topology editor demo — 2026-12-20 20:29:45 (UTC+7)
+# Command: .venv/Scripts/python.exe tools/topology_editor_demo.py --screenshot docs/reports/topology-editor-demo.png
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema v0
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, setting key index
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, device engineering model
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, connectivity engine
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, wire engine
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, drawing engine
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, symbol & annotation
+INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, automotive core
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, harness
+INFO  [alembic.runtime.migration] Running upgrade 0009 -> 0010, manufacturing
+INFO  [alembic.runtime.migration] Running upgrade 0010 -> 0011, industrial
+INFO  [alembic.runtime.migration] Running upgrade 0011 -> 0012, jig and file registry
+screenshot saved: docs\reports\topology-editor-demo.png (ok=True)
+# ExitCode: 0

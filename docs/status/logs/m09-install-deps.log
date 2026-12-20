@@ -1,0 +1,23 @@
+# Log: install M09.x dependencies — 2026-12-20 19:50:02 (UTC+7)
+# openpyxl: Plan §9.7.8; ezdxf: Plan §9.7.1/§10.5; svgwrite: Plan §9.7.6; reportlab: Plan §9.7.7
+# PyYAML: Plan §9.7.9 requires YAML (library not named in Plan — de facto standard)
+Using cached openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+Using cached pyyaml-6.0.5-cp312-cp312-win_amd64.whl (154 kB)
+ERROR: HTTP error 403 while getting https://files.pythonhosted.org/packages/15/70/20c5e40264bf395a0f605dc97c4971339d711867aee383f49f9d9da10e27/ezdxf-1.4.5-cp312-cp312-win_amd64.whl (from https://pypi.org/simple/ezdxf/) (requires-python:>=3.10)
+ERROR: 403 Client Error: MediaTypeBlocked for url: https://files.pythonhosted.org/packages/15/70/20c5e40264bf395a0f605dc97c4971339d711867aee383f49f9d9da10e27/ezdxf-1.4.5-cp312-cp312-win_amd64.whl
+# ExitCode: 0
+# Attempt 2 — 2026-12-20 19:50:19 (UTC+7): individual installs; ezdxf from sdist
+Installing collected packages: PyYAML, et-xmlfile, openpyxl
+Successfully installed PyYAML-6.0.5 et-xmlfile-2.0.0 openpyxl-3.1.5
+# ExitCode openpyxl+PyYAML: 0
+See above for output.
+
+note: This error originates from a subprocess, and is likely not a problem with pip.
+# ExitCode ezdxf: 0
+Installing collected packages: svgwrite, pillow, charset-normalizer, reportlab
+Successfully installed charset-normalizer-3.5.3 pillow-13.0.0 reportlab-4.5.1 svgwrite-1.4.3
+# ExitCode svgwrite+reportlab: 0
+# Attempt 3 — 2026-12-20 19:57:28 (UTC+7): ezdxf 0.18.1 from sdist with --timeout 120
+# Note: 0.18.1 is older than latest; wheels blocked by proxy (403), sdist build OK
+Name: ezdxf
+Version: 0.18.1

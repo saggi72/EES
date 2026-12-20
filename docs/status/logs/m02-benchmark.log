@@ -1,0 +1,24 @@
+# Log: DB benchmark (SPK-002 DB part) â€” 2026-12-20 19:11:17 (UTC+7)
+# Machine: VF-SANGNM5-L, Windows 11 Pro 26200, i5-13420H, 16GB RAM
+# Command: .venv/Scripts/python.exe tools/benchmark_db.py
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema v0
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, setting key index
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema v0
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, setting key index
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, initial schema v0
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, setting key index
+MS EES DB benchmark — 10000 rows, 3 runs, SQLite via SQLAlchemy
+create project          : min     33.0 ms | median     36.6 ms
+bulk insert 10000 rows  : min     33.9 ms | median     43.4 ms
+save (commit)           : min      5.0 ms | median      5.3 ms
+canonical dump checksum : min     48.5 ms | median     60.5 ms
+integrity_check         : min      2.6 ms | median      2.9 ms
+count query             : min      0.6 ms | median      0.9 ms
+reopen project          : min      7.9 ms | median      8.1 ms
+# ExitCode: 0

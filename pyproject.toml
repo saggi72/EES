@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "msees"
+version = "0.0.0"
+description = "MS Electrical Engineering Studio (MS EES) - desktop Engineering CAD platform (Automotive harness first, Industrial cabinet second)"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "MS EES Project" }]
+dependencies = [
+    "SQLAlchemy==2.1.10",
+    "alembic==1.20.1",
+    "networkx>=3,<4",
+    "PyQt6>=6.7,<7",
+    "openpyxl>=3.1,<4",
+    "PyYAML>=6,<7",
+    "ezdxf>=0.18,<2",
+    "svgwrite>=1.4,<2",
+    "reportlab>=4,<5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+    "types-networkx",
+    "types-openpyxl",
+    "types-PyYAML",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-qt>=4.4,<5",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tools", "main.py"]
+pretty = true
+
+[[tool.mypy.overrides]]
+module = ["ezdxf.*", "svgwrite.*", "reportlab.*", "vtk.*", "vtkmodules.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tools.spk001_vtk_qt"]
+disallow_untyped_calls = false
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["msees"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

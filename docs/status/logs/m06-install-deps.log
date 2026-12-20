@@ -1,0 +1,6 @@
+# Log: install M06 dependencies — 2026-12-20 19:47:16 (UTC+7)
+# pytest-qt: Plan §10.5 PROPOSAL (Testing, M06)
+Using cached pytest_qt-4.5.0-py3-none-any.whl (37 kB)
+Installing collected packages: pytest-qt
+Successfully installed pytest-qt-4.5.0
+# ExitCode: 0

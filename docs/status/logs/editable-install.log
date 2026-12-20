@@ -1,0 +1,35 @@
+# Log: editable install — 2026-12-20 18:51:53 (UTC+7)
+# Command: .venv/Scripts/python.exe -m pip install --disable-pip-version-check -e ".[dev]"
+Obtaining file:///C:/Users/sangnm5/PycharmProjects/MS%20EES
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: ruff==0.17.8 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from msees==0.0.0) (0.17.8)
+Requirement already satisfied: mypy==2.5.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from msees==0.0.0) (2.5.0)
+Requirement already satisfied: pytest==9.2.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from msees==0.0.0) (9.2.0)
+Requirement already satisfied: pytest-cov==7.1.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from msees==0.0.0) (7.1.0)
+Requirement already satisfied: typing_extensions>=4.6.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from mypy==2.5.0->msees==0.0.0) (4.16.0)
+Requirement already satisfied: mypy_extensions>=1.2.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from mypy==2.5.0->msees==0.0.0) (1.2.0)
+Requirement already satisfied: pathspec>=1.0.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from mypy==2.5.0->msees==0.0.0) (1.1.1)
+Requirement already satisfied: librt>=0.17.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from mypy==2.5.0->msees==0.0.0) (0.17.0)
+Requirement already satisfied: ast-serialize<1.0.0,>=0.13.1 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from mypy==2.5.0->msees==0.0.0) (0.13.1)
+Requirement already satisfied: colorama>=0.4 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest==9.2.0->msees==0.0.0) (0.4.6)
+Requirement already satisfied: iniconfig>=2 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest==9.2.0->msees==0.0.0) (2.3.1)
+Requirement already satisfied: packaging>=24 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest==9.2.0->msees==0.0.0) (26.4)
+Requirement already satisfied: pluggy<2,>=1.6 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest==9.2.0->msees==0.0.0) (1.7.0)
+Requirement already satisfied: pygments>=2.15 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest==9.2.0->msees==0.0.0) (2.21.0)
+Requirement already satisfied: coverage[toml]>=7.10.6 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from pytest-cov==7.1.0->msees==0.0.0) (7.18.0)
+Building wheels for collected packages: msees
+  Building editable for msees (pyproject.toml): started
+  Building editable for msees (pyproject.toml): finished with status 'done'
+  Created wheel for msees: filename=msees-0.0.0-0.editable-py3-none-any.whl size=2038 sha256=a2e68a4616ee11a5ae20db867180116d3cd6a2af096df4015d0e4416382c714c
+  Stored in directory: C:\Users\sangnm5\AppData\Local\Temp\pip-ephem-wheel-cache-1vvc4_bh\wheels\0a\60\1d\ada6ae4384559e245ad445e5e096525cdf4b2658b21279224d
+Successfully built msees
+Installing collected packages: msees
+Successfully installed msees-0.0.0
+# ExitCode: 0

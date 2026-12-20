@@ -1,0 +1,22 @@
+# Log: JIG reference layout demo — 2026-12-20 21:43:29 (UTC+7)
+Traceback (most recent call last):
+  File "C:\Users\sangnm5\PycharmProjects\MS EES\tools\jig_reference_demo.py", line 226, in <module>
+    raise SystemExit(main(sys.argv))
+                     ^^^^^^^^^^^^^^
+  File "C:\Users\sangnm5\PycharmProjects\MS EES\tools\jig_reference_demo.py", line 211, in main
+    project, layout = build_reference_project()
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\sangnm5\PycharmProjects\MS EES\tools\jig_reference_demo.py", line 188, in build_reference_project
+    pins=[Pin(id=new_id(), code=code, signal=signal) for code, signal in pins],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Pin.__init__() got an unexpected keyword argument 'signal'
+# ExitCode: 1
+# Attempt 2 — 2026-12-20 21:43:40 (UTC+7)
+screenshot saved: docs\reports\jig-reference-demo.png (ok=True)
+# ExitCode: 0
+# Attempt 3 (readable zoom) — 2026-12-20 21:44:00 (UTC+7)
+screenshot saved: docs\reports\jig-reference-demo.png (ok=True)
+# ExitCode: 0
+# Attempt 4 (balanced zoom) — 2026-12-20 21:44:13 (UTC+7)
+screenshot saved: docs\reports\jig-reference-demo.png (ok=True)
+# ExitCode: 0

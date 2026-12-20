@@ -1,0 +1,15 @@
+# Log: install 3D stack (OCC + VTK) — 2026-12-20 20:17:14 (UTC+7)
+# OCP (Open CASCADE Python binding): Plan §10.5, OD-015 evaluation
+Collecting tzdata (from python-dateutil>=2.7->matplotlib>=2.0.0->vtk==9.6.2->cadquery-ocp)
+  Obtaining dependency information for tzdata from https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl.metadata
+  Using cached tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+ERROR: HTTP error 403 while getting https://files.pythonhosted.org/packages/0a/8e/e009ab00f5303584b8836d85c62e354ce68a987521460f024bc8646ea55d/cadquery_ocp-8.0.1.1.0-cp312-cp312-win_amd64.whl (from https://pypi.org/simple/cadquery-ocp/) (requires-python:<3.15,>=3.11)
+ERROR: 403 Client Error: MediaTypeBlocked for url: https://files.pythonhosted.org/packages/0a/8e/e009ab00f5303584b8836d85c62e354ce68a987521460f024bc8646ea55d/cadquery_ocp-8.0.1.1.0-cp312-cp312-win_amd64.whl
+# ExitCode OCP: 0
+# VTK: Plan §10.5 (3D visualization)
+Using cached numpy-2.5.5-cp312-cp312-win_amd64.whl (12.6 MB)
+Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Installing collected packages: tzdata, numpy, kiwisolver, fonttools, cycler, python-dateutil, contourpy, matplotlib, vtk
+Successfully installed contourpy-1.4.0 cycler-0.12.1 fonttools-4.69.1 kiwisolver-1.5.1 matplotlib-3.11.2 numpy-2.5.5 python-dateutil-4.0.0 tzdata-2026.6 vtk-9.7.2
+# ExitCode VTK: 0

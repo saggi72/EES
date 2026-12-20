@@ -1,0 +1,32 @@
+# Log: install M04 dependencies — 2026-12-20 19:33:37 (UTC+7)
+# NetworkX: Plan §10.5 (assigned M04); PyQt6: baseline BD-10 (UI trial per user request)
+Collecting networkx<4,>=3
+  Obtaining dependency information for networkx<4,>=3 from https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl.metadata
+  Using cached networkx-3.7-py3-none-any.whl.metadata (6.7 kB)
+Collecting PyQt6<7,>=6.7
+  Obtaining dependency information for PyQt6<7,>=6.7 from https://files.pythonhosted.org/packages/22/a2/9b45fd134614f76ea9ba37dded8e57360a6a8d73407bff6a93bc214aed01/pyqt6-6.12.1-cp310-abi3-win_amd64.whl.metadata
+  Using cached pyqt6-6.12.1-cp310-abi3-win_amd64.whl.metadata (2.2 kB)
+Collecting PyQt6-sip<14,>=13.13 (from PyQt6<7,>=6.7)
+  Obtaining dependency information for PyQt6-sip<14,>=13.13 from https://files.pythonhosted.org/packages/bc/0d/5e4be7f55dcfa31245fc6c29706e56a14a49514bde093e127444da8c30b7/pyqt6_sip-13.13.2-cp312-cp312-win_amd64.whl.metadata
+  Downloading pyqt6_sip-13.13.2-cp312-cp312-win_amd64.whl.metadata (516 bytes)
+Collecting PyQt6-Qt6<6.13.0,>=6.12.0 (from PyQt6<7,>=6.7)
+  Obtaining dependency information for PyQt6-Qt6<6.13.0,>=6.12.0 from https://files.pythonhosted.org/packages/28/c6/26fd9524059e71a2ae89c5c8bd7e8f2358e49641b0273471e3f9ad13f902/pyqt6_qt6-6.12.1-py3-none-win_amd64.whl.metadata
+  Using cached pyqt6_qt6-6.12.1-py3-none-win_amd64.whl.metadata (552 bytes)
+Using cached networkx-3.7-py3-none-any.whl (2.1 MB)
+Using cached pyqt6-6.12.1-cp310-abi3-win_amd64.whl (7.1 MB)
+Using cached pyqt6_qt6-6.12.1-py3-none-win_amd64.whl (77.9 MB)
+ERROR: HTTP error 403 while getting https://files.pythonhosted.org/packages/bc/0d/5e4be7f55dcfa31245fc6c29706e56a14a49514bde093e127444da8c30b7/pyqt6_sip-13.13.2-cp312-cp312-win_amd64.whl (from https://pypi.org/simple/pyqt6-sip/) (requires-python:>=3.10)
+ERROR: 403 Client Error: MediaTypeBlocked for url: https://files.pythonhosted.org/packages/bc/0d/5e4be7f55dcfa31245fc6c29706e56a14a49514bde093e127444da8c30b7/pyqt6_sip-13.13.2-cp312-cp312-win_amd64.whl
+# ExitCode: 1
+# Attempt 2 — 2026-12-20 19:33:52 (UTC+7): networkx alone; pyqt6-sip pinned to 13.13.1 (global version, likely cached)
+Installing collected packages: networkx
+Successfully installed networkx-3.7
+# ExitCode networkx: 0
+Using cached pyqt6_sip-13.13.1-cp312-cp312-win_amd64.whl (53 kB)
+Installing collected packages: pyqt6-sip
+Successfully installed pyqt6-sip-13.13.1
+# ExitCode pyqt6-sip: 0
+Using cached pyqt6_qt6-6.12.1-py3-none-win_amd64.whl (77.9 MB)
+Installing collected packages: PyQt6-Qt6, PyQt6
+Successfully installed PyQt6-6.12.1 PyQt6-Qt6-6.12.1
+# ExitCode PyQt6: 0

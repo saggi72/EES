@@ -1,0 +1,80 @@
+# Log: M02 quality checks — 2026-12-20 19:11:00 (UTC+7)
+## ruff check
+All checks passed!
+# ExitCode: 0
+## ruff format --check
+53 files already formatted
+# ExitCode: 0
+## mypy
+Success: no issues found in 44 source files
+# ExitCode: 0
+## dependency rules
+Scanned 42 Python files under C:\Users\sangnm5\PycharmProjects\MS EES\src\msees
+OK: no dependency rule violations (R1-R4)
+# ExitCode: 0
+## pytest + coverage
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\sangnm5\PycharmProjects\MS EES
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0
+collected 17 items
+
+tests\component\test_project_service.py .......                          [ 41%]
+tests\component\test_revision_prototype.py ..                            [ 52%]
+tests\test_smoke.py .                                                    [ 58%]
+tests\unit\test_dependency_rules.py ...                                  [ 76%]
+tests\unit\test_validation_skeleton.py ....                              [100%]
+
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.12.3-final-0 _______________
+
+Name                                                     Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------------------------
+src\msees\__init__.py                                        1      0      0      0   100%
+src\msees\automotive\__init__.py                             0      0      0      0   100%
+src\msees\automotive\ecu\__init__.py                         0      0      0      0   100%
+src\msees\automotive\ee_architecture\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_drawing\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_geometry\__init__.py            0      0      0      0   100%
+src\msees\automotive\harness_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\automotive\harness_topology\__init__.py            0      0      0      0   100%
+src\msees\automotive\network\__init__.py                     0      0      0      0   100%
+src\msees\automotive\power\__init__.py                       0      0      0      0   100%
+src\msees\automotive\protection\__init__.py                  0      0      0      0   100%
+src\msees\industrial\__init__.py                             0      0      0      0   100%
+src\msees\industrial\cabinet\__init__.py                     0      0      0      0   100%
+src\msees\industrial\cabinet_3d\__init__.py                  0      0      0      0   100%
+src\msees\industrial\cabinet_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\industrial\panel_layout\__init__.py                0      0      0      0   100%
+src\msees\industrial\plc_io\__init__.py                      0      0      0      0   100%
+src\msees\industrial\power\__init__.py                       0      0      0      0   100%
+src\msees\industrial\schematic\__init__.py                   0      0      0      0   100%
+src\msees\industrial\terminals\__init__.py                   0      0      0      0   100%
+src\msees\persistence\__init__.py                            0      0      0      0   100%
+src\msees\persistence\base.py                               20      0      0      0   100%
+src\msees\persistence\dump.py                               20      1      4      1    92%   19
+src\msees\persistence\models.py                             28      0      0      0   100%
+src\msees\presentation\__init__.py                           0      0      0      0   100%
+src\msees\shared\__init__.py                                 0      0      0      0   100%
+src\msees\shared\bom_revision\__init__.py                    0      0      0      0   100%
+src\msees\shared\bom_revision\revision.py                   44      1      6      1    96%   69
+src\msees\shared\cad_export\__init__.py                      0      0      0      0   100%
+src\msees\shared\connectivity\__init__.py                    0      0      0      0   100%
+src\msees\shared\devices\__init__.py                         0      0      0      0   100%
+src\msees\shared\drawing\__init__.py                         0      0      0      0   100%
+src\msees\shared\endpoints\__init__.py                       0      0      0      0   100%
+src\msees\shared\exchange\__init__.py                        0      0      0      0   100%
+src\msees\shared\geometry\__init__.py                        0      0      0      0   100%
+src\msees\shared\library\__init__.py                         0      0      0      0   100%
+src\msees\shared\project\__init__.py                         0      0      0      0   100%
+src\msees\shared\project\service.py                        141     24     26     10    78%   55-58, 79, 90-93, 107, 113, 121-122, 127, 131-132, 142-144, 156->exit, 173, 180, 186-187, 193
+src\msees\shared\reporting\__init__.py                       0      0      0      0   100%
+src\msees\shared\validation\__init__.py                      0      0      0      0   100%
+src\msees\shared\validation\engine.py                       51      0      6      0   100%
+src\msees\shared\wires\__init__.py                           0      0      0      0   100%
+----------------------------------------------------------------------------------------------------
+TOTAL                                                      305     26     42     12    88%
+============================= 17 passed in 2.24s ==============================
+# ExitCode: 0

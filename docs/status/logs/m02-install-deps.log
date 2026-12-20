@@ -1,0 +1,22 @@
+# Log: install M02 dependencies — 2026-12-20 19:09:15 (UTC+7)
+# SQLAlchemy: baseline CONFIRMED (Plan BD-14); Alembic: M02 scope (Plan §18)
+Collecting sqlalchemy<3,>=2.0
+  Obtaining dependency information for sqlalchemy<3,>=2.0 from https://files.pythonhosted.org/packages/29/ac/555f1b086d0ad64292e7f92f5747fb1a456eee91b77ad798410e2a868308/sqlalchemy-2.1.10-cp312-cp312-win_amd64.whl.metadata
+  Using cached sqlalchemy-2.1.10-cp312-cp312-win_amd64.whl.metadata (9.9 kB)
+Collecting alembic<2,>=1.13
+  Obtaining dependency information for alembic<2,>=1.13 from https://files.pythonhosted.org/packages/11/3c/8740f5b4e1bd57333e4f84265b9b6363da4f7cf70f5622dd1e2fde7a0bd5/alembic-1.20.1-py3-none-any.whl.metadata
+  Using cached alembic-1.20.1-py3-none-any.whl.metadata (7.3 kB)
+Requirement already satisfied: typing-extensions>=4.6.0 in c:\users\sangnm5\pycharmprojects\ms ees\.venv\lib\site-packages (from sqlalchemy<3,>=2.0) (4.16.0)
+Collecting Mako (from alembic<2,>=1.13)
+  Obtaining dependency information for Mako from https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl.metadata
+  Using cached mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+Collecting MarkupSafe>=2.0 (from Mako->alembic<2,>=1.13)
+  Obtaining dependency information for MarkupSafe>=2.0 from https://files.pythonhosted.org/packages/3f/bf/62495e180b7000aaf30000fff849e933f74264638057176cf46852500adc/markupsafe-3.0.4-cp312-cp312-win_amd64.whl.metadata
+  Using cached markupsafe-3.0.4-cp312-cp312-win_amd64.whl.metadata (2.8 kB)
+Using cached sqlalchemy-2.1.10-cp312-cp312-win_amd64.whl (2.5 MB)
+Using cached alembic-1.20.1-py3-none-any.whl (270 kB)
+Using cached mako-1.4.3-py3-none-any.whl (80 kB)
+Using cached markupsafe-3.0.4-cp312-cp312-win_amd64.whl (14 kB)
+Installing collected packages: sqlalchemy, MarkupSafe, Mako, alembic
+Successfully installed Mako-1.4.3 MarkupSafe-3.0.4 alembic-1.20.1 sqlalchemy-2.1.10
+# ExitCode: 0

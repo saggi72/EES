@@ -1,0 +1,209 @@
+{
+  "format_version": 1,
+  "engineering": {
+    "nodes": [
+      {
+        "id": "5809cf68-14ac-481e-8238-3db66afdd21d",
+        "kind": "ECU",
+        "name": "ECU",
+        "pins": [
+          {
+            "id": "59f2a882-cdea-43df-8dce-d1d483ebd403",
+            "code": "1",
+            "signal_name": "IGN"
+          },
+          {
+            "id": "5aa23ce4-9550-49fc-9a83-309e802fcad5",
+            "code": "2",
+            "signal_name": "GND"
+          },
+          {
+            "id": "6570d9b5-3f25-400d-858a-ef49d3f5ccd7",
+            "code": "3",
+            "signal_name": "CANH"
+          },
+          {
+            "id": "6702a82c-e4bf-445d-9466-58ba9a89ec2f",
+            "code": "4",
+            "signal_name": "CANL"
+          }
+        ]
+      },
+      {
+        "id": "a16d60c8-2f85-4b74-b567-29641066d862",
+        "kind": "CONNECTOR",
+        "name": "CONNECTOR",
+        "pins": [
+          {
+            "id": "119142f0-2afa-4507-9fa6-c4616a645978",
+            "code": "1",
+            "signal_name": "SIG-A"
+          },
+          {
+            "id": "1db7a52f-1512-4e09-8d9e-a38f0656aa34",
+            "code": "2",
+            "signal_name": "SIG-B"
+          },
+          {
+            "id": "dd4ec28a-218e-45a7-9ce2-5427dece2780",
+            "code": "3",
+            "signal_name": "GND"
+          }
+        ]
+      },
+      {
+        "id": "972fc772-f300-43cb-8075-1bef1855f312",
+        "kind": "SPLICE",
+        "name": "SPLICE",
+        "pins": [
+          {
+            "id": "42706fc4-8bf3-4d91-b488-111575c151c5",
+            "code": "P1",
+            "signal_name": ""
+          },
+          {
+            "id": "ca42a3fc-1b25-420e-a97f-74715617ae56",
+            "code": "P2",
+            "signal_name": ""
+          }
+        ]
+      },
+      {
+        "id": "915a543e-935f-4c5c-a906-cd09fb1af59f",
+        "kind": "FUSE",
+        "name": "FUSE",
+        "pins": [
+          {
+            "id": "868f6241-699c-4d51-a7d6-1c41ba14f9a3",
+            "code": "IN",
+            "signal_name": ""
+          },
+          {
+            "id": "bf275915-ce43-488e-a1fb-831874b746fc",
+            "code": "OUT",
+            "signal_name": ""
+          }
+        ]
+      },
+      {
+        "id": "aa7bc419-8d0e-4041-900c-0bbd326ad1f5",
+        "kind": "MASS",
+        "name": "MASS",
+        "pins": [
+          {
+            "id": "e5f9d414-e82e-4d1d-92a9-d0feb715e4e3",
+            "code": "GND",
+            "signal_name": ""
+          }
+        ]
+      },
+      {
+        "id": "8a0ccda6-f498-4fd3-8c96-3e4b5801b973",
+        "kind": "CROSS_REF",
+        "name": "CROSS_REF",
+        "pins": [
+          {
+            "id": "71a6544a-af8b-4ce8-b20e-47e5c2f12f84",
+            "code": "REF",
+            "signal_name": ""
+          }
+        ]
+      }
+    ],
+    "wires": [
+      {
+        "id": "571b1b13-5a3a-45be-9987-80d6023f3a7b",
+        "endpoint_a": {
+          "node_id": "5809cf68-14ac-481e-8238-3db66afdd21d",
+          "pin_id": "59f2a882-cdea-43df-8dce-d1d483ebd403"
+        },
+        "endpoint_b": {
+          "node_id": "a16d60c8-2f85-4b74-b567-29641066d862",
+          "pin_id": "119142f0-2afa-4507-9fa6-c4616a645978"
+        },
+        "wire_number": "",
+        "segment_ref": "912/5",
+        "cross_section": "0.35",
+        "color": "B",
+        "wire_type": "FLRY-A"
+      },
+      {
+        "id": "1a1fa77e-5f5d-4502-8834-3064c2b69290",
+        "endpoint_a": {
+          "node_id": "a16d60c8-2f85-4b74-b567-29641066d862",
+          "pin_id": "1db7a52f-1512-4e09-8d9e-a38f0656aa34"
+        },
+        "endpoint_b": {
+          "node_id": "972fc772-f300-43cb-8075-1bef1855f312",
+          "pin_id": "42706fc4-8bf3-4d91-b488-111575c151c5"
+        },
+        "wire_number": "",
+        "segment_ref": "912/6",
+        "cross_section": "0.5",
+        "color": "R",
+        "wire_type": "FLRY-B"
+      },
+      {
+        "id": "d7f4c212-1d58-4c55-9455-b112e88d3c5d",
+        "endpoint_a": {
+          "node_id": "915a543e-935f-4c5c-a906-cd09fb1af59f",
+          "pin_id": "bf275915-ce43-488e-a1fb-831874b746fc"
+        },
+        "endpoint_b": {
+          "node_id": "aa7bc419-8d0e-4041-900c-0bbd326ad1f5",
+          "pin_id": "e5f9d414-e82e-4d1d-92a9-d0feb715e4e3"
+        },
+        "wire_number": "",
+        "segment_ref": "912/7",
+        "cross_section": "1.0",
+        "color": "BK",
+        "wire_type": "FLRY-A"
+      },
+      {
+        "id": "062f9f98-0f73-4bbf-a844-6c78bcfd7034",
+        "endpoint_a": {
+          "node_id": "5809cf68-14ac-481e-8238-3db66afdd21d",
+          "pin_id": "6702a82c-e4bf-445d-9466-58ba9a89ec2f"
+        },
+        "endpoint_b": {
+          "node_id": "a16d60c8-2f85-4b74-b567-29641066d862",
+          "pin_id": "dd4ec28a-218e-45a7-9ce2-5427dece2780"
+        },
+        "wire_number": "",
+        "segment_ref": "",
+        "cross_section": "",
+        "color": "",
+        "wire_type": ""
+      }
+    ]
+  },
+  "layout": {
+    "positions": {
+      "5809cf68-14ac-481e-8238-3db66afdd21d": [
+        40.0,
+        60.0
+      ],
+      "a16d60c8-2f85-4b74-b567-29641066d862": [
+        320.0,
+        60.0
+      ],
+      "972fc772-f300-43cb-8075-1bef1855f312": [
+        200.0,
+        220.0
+      ],
+      "915a543e-935f-4c5c-a906-cd09fb1af59f": [
+        40.0,
+        240.0
+      ],
+      "aa7bc419-8d0e-4041-900c-0bbd326ad1f5": [
+        320.0,
+        240.0
+      ],
+      "8a0ccda6-f498-4fd3-8c96-3e4b5801b973": [
+        200.0,
+        340.0
+      ]
+    },
+    "wire_bends": {}
+  }
+}

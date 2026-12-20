@@ -1,0 +1,68 @@
+# Log: CI local smoke run — 2026-12-20 18:52:08 (UTC+7)
+# Mirrors .github/workflows/ci.yml steps (runs-on: windows-latest, python 3.12)
+# Step 1: pip install -e ".[dev]" — done, see editable-install.log (ExitCode 0)
+## Step 2: ruff check
+All checks passed!
+# ExitCode: 0
+## Step 3: ruff format --check
+38 files already formatted
+# ExitCode: 0
+## Step 4: mypy
+Success: no issues found in 36 source files
+# ExitCode: 0
+## Step 5: pytest + coverage
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\sangnm5\PycharmProjects\MS EES
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0
+collected 1 item
+
+tests\test_smoke.py .                                                    [100%]
+
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.12.3-final-0 _______________
+
+Name                                                     Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------------------------
+src\msees\__init__.py                                        1      0      0      0   100%
+src\msees\automotive\__init__.py                             0      0      0      0   100%
+src\msees\automotive\ecu\__init__.py                         0      0      0      0   100%
+src\msees\automotive\ee_architecture\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_drawing\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_geometry\__init__.py            0      0      0      0   100%
+src\msees\automotive\harness_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\automotive\harness_topology\__init__.py            0      0      0      0   100%
+src\msees\automotive\network\__init__.py                     0      0      0      0   100%
+src\msees\automotive\power\__init__.py                       0      0      0      0   100%
+src\msees\automotive\protection\__init__.py                  0      0      0      0   100%
+src\msees\industrial\__init__.py                             0      0      0      0   100%
+src\msees\industrial\cabinet\__init__.py                     0      0      0      0   100%
+src\msees\industrial\cabinet_3d\__init__.py                  0      0      0      0   100%
+src\msees\industrial\cabinet_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\industrial\panel_layout\__init__.py                0      0      0      0   100%
+src\msees\industrial\plc_io\__init__.py                      0      0      0      0   100%
+src\msees\industrial\power\__init__.py                       0      0      0      0   100%
+src\msees\industrial\schematic\__init__.py                   0      0      0      0   100%
+src\msees\industrial\terminals\__init__.py                   0      0      0      0   100%
+src\msees\persistence\__init__.py                            0      0      0      0   100%
+src\msees\presentation\__init__.py                           0      0      0      0   100%
+src\msees\shared\__init__.py                                 0      0      0      0   100%
+src\msees\shared\bom_revision\__init__.py                    0      0      0      0   100%
+src\msees\shared\cad_export\__init__.py                      0      0      0      0   100%
+src\msees\shared\connectivity\__init__.py                    0      0      0      0   100%
+src\msees\shared\devices\__init__.py                         0      0      0      0   100%
+src\msees\shared\drawing\__init__.py                         0      0      0      0   100%
+src\msees\shared\endpoints\__init__.py                       0      0      0      0   100%
+src\msees\shared\exchange\__init__.py                        0      0      0      0   100%
+src\msees\shared\geometry\__init__.py                        0      0      0      0   100%
+src\msees\shared\library\__init__.py                         0      0      0      0   100%
+src\msees\shared\project\__init__.py                         0      0      0      0   100%
+src\msees\shared\reporting\__init__.py                       0      0      0      0   100%
+src\msees\shared\validation\__init__.py                      0      0      0      0   100%
+src\msees\shared\wires\__init__.py                           0      0      0      0   100%
+----------------------------------------------------------------------------------------------------
+TOTAL                                                        1      0      0      0   100%
+============================== 1 passed in 0.35s ==============================
+# ExitCode: 0

@@ -1,0 +1,336 @@
+"""UI-1 canvas (F6) — grid, snap, zoom, pan, fit, wire mode, drag-drop.
+
+The view renders the scene; it holds no engineering data. Drops emit a
+signal with the node kind and the scene position; wire-mode clicks on pins
+are forwarded to the window.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QMouseEvent, QPainter, QPen
+from PyQt6.QtWidgets import QGraphicsLineItem, QGraphicsScene, QGraphicsView
+
+from msees.ui1.constants import (
+    COLOR_BG,
+    COLOR_GRID,
+    COLOR_WIRE,
+    GRID_MM,
+    INITIAL_SCALE,
+    NODE_MIME,
+    WIRE_PEN_MM,
+    ZOOM_STEP,
+)
+from msees.ui1.ui.items import PinItem
+
+if TYPE_CHECKING:
+    from msees.ui1.ui.window import MainWindow
+
+
+class CanvasView(QGraphicsView):
+    """Topology canvas: light grid, zoom/pan/fit, wire mode and node drops."""
+
+    node_dropped = pyqtSignal(str, float, float, arguments=["kind", "x", "y"])
+    coords_changed = pyqtSignal(float, float, arguments=["x", "y"])
+    zoom_changed = pyqtSignal(float, arguments=["scale"])
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__()
+        self._window = window
+        scene = QGraphicsScene(self)
+        scene.setSceneRect(-600.0, -600.0, 2400.0, 1800.0)
+        self.setScene(scene)
+        self.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+        self.setAcceptDrops(True)
+        self.setBackgroundBrush(QBrush(QColor(COLOR_BG)))
+        self.scale(INITIAL_SCALE, INITIAL_SCALE)
+        self._wire_mode = False
+        self._wire_start: PinItem | None = None
+        self._panning = False
+        self._pan_start = QPoint()
+        self._grid_visible = True
+        self._space_held = False
+        self._wire_dragging = False
+        self._wire_preview: QGraphicsLineItem | None = None
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def set_wire_mode(self, enabled: bool) -> None:
+        """Enable or disable wire drawing mode."""
+        self._wire_mode = enabled
+        self._wire_dragging = False
+        self._remove_preview()
+        if self._wire_start is not None:
+            self._wire_start.set_highlight(False)
+            self._wire_start = None
+        if enabled:
+            self.setDragMode(QGraphicsView.DragMode.NoDrag)
+            self.setCursor(Qt.CursorShape.CrossCursor)
+        else:
+            self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+
+    def wire_mode(self) -> bool:
+        """Return True when wire mode is active."""
+        return self._wire_mode
+
+    def drawBackground(self, painter: QPainter | None, rect: Any) -> None:
+        """Fill the background and draw the millimetre grid."""
+        super().drawBackground(painter, rect)
+        if painter is None:
+            return
+        painter.fillRect(rect, QBrush(QColor(COLOR_BG)))
+        if not self._grid_visible:
+            return
+        pen = QPen(QColor(COLOR_GRID))
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        left = float(int(rect.left()) - (int(rect.left()) % int(GRID_MM)))
+        top = float(int(rect.top()) - (int(rect.top()) % int(GRID_MM)))
+        x = left
+        while x < rect.right():
+            painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+            x += GRID_MM
+        y = top
+        while y < rect.bottom():
+            painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+            y += GRID_MM
+
+    def wheelEvent(self, event: Any) -> None:
+        """Zoom with the mouse wheel."""
+        factor = ZOOM_STEP if event.angleDelta().y() > 0 else 1 / ZOOM_STEP
+        self.scale(factor, factor)
+        self.zoom_changed.emit(self.zoom_level())
+
+    def mousePressEvent(self, event: QMouseEvent | None) -> None:
+        """Middle-button pan; left-drag on empty space pans; wire-mode pin clicks."""
+        if event is None:
+            return
+        if event.button() == Qt.MouseButton.MiddleButton:
+            self._start_pan(event)
+            return
+        if self._space_held and event.button() == Qt.MouseButton.LeftButton:
+            self._start_pan(event)
+            return
+        if self._wire_mode and event.button() == Qt.MouseButton.LeftButton:
+            item = self.itemAt(event.position().toPoint())
+            if isinstance(item, PinItem):
+                self._handle_pin_click(item)
+                self._wire_dragging = self._wire_start is not None
+            else:
+                if self._wire_start is not None:
+                    self._wire_start.set_highlight(False)
+                    self._wire_start = None
+                self._wire_dragging = False
+            event.accept()
+            return
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and not (event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            and self.itemAt(event.position().toPoint()) is None
+        ):
+            self._start_pan(event)
+            return
+        super().mousePressEvent(event)
+
+    def _remove_preview(self) -> None:
+        """Remove the dashed wire preview item."""
+        if self._wire_preview is not None:
+            scene = self.scene()
+            if scene is not None:
+                scene.removeItem(self._wire_preview)
+            self._wire_preview = None
+
+    def contextMenuEvent(self, event: Any) -> None:
+        """Show the editor context menu at the cursor."""
+        self._window.show_context_menu(event.globalPos())
+
+    def _start_pan(self, event: QMouseEvent) -> None:
+        """Begin panning the view from the current mouse position."""
+        self._panning = True
+        self._pan_start = event.position().toPoint()
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        event.accept()
+
+    def keyPressEvent(self, event: Any) -> None:
+        """Hold Space to pan with the left button (CAD convention)."""
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_held = True
+            if not self._panning:
+                self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event: Any) -> None:
+        """Release Space to return to normal mode."""
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self._space_held = False
+            if not self._panning:
+                self.setCursor(
+                    Qt.CursorShape.CrossCursor if self._wire_mode else Qt.CursorShape.ArrowCursor
+                )
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
+
+    def set_grid_visible(self, visible: bool) -> None:
+        """Show or hide the millimetre grid."""
+        self._grid_visible = visible
+        viewport = self.viewport()
+        if viewport is not None:
+            viewport.update()
+
+    def grid_visible(self) -> bool:
+        """Return True when the grid is shown."""
+        return self._grid_visible
+
+    def zoom_to_selection(self) -> None:
+        """Fit the selected items into the viewport."""
+        scene = self.scene()
+        if scene is None:
+            return
+        selected = scene.selectedItems()
+        if not selected:
+            return
+        rect = selected[0].sceneBoundingRect()
+        for item in selected[1:]:
+            rect = rect.united(item.sceneBoundingRect())
+        self.fitInView(
+            rect.adjusted(-20.0, -20.0, 20.0, 20.0),
+            Qt.AspectRatioMode.KeepAspectRatio,
+        )
+        self.zoom_changed.emit(self.zoom_level())
+
+    def mouseMoveEvent(self, event: QMouseEvent | None) -> None:
+        """Pan while dragging; always report the millimetre position."""
+        if event is None:
+            return
+        if self._panning:
+            delta = event.position().toPoint() - self._pan_start
+            self._pan_start = event.position().toPoint()
+            hbar = self.horizontalScrollBar()
+            vbar = self.verticalScrollBar()
+            if hbar is not None:
+                hbar.setValue(hbar.value() - delta.x())
+            if vbar is not None:
+                vbar.setValue(vbar.value() - delta.y())
+            event.accept()
+            return
+        scene_pos = self.mapToScene(event.position().toPoint())
+        if self._wire_dragging and self._wire_start is not None:
+            start = self._wire_start.scenePos()
+            if self._wire_preview is None:
+                self._wire_preview = QGraphicsLineItem()
+                preview_pen = QPen(QColor(COLOR_WIRE), WIRE_PEN_MM)
+                preview_pen.setStyle(Qt.PenStyle.DashLine)
+                self._wire_preview.setPen(preview_pen)
+                scene = self.scene()
+                if scene is not None:
+                    scene.addItem(self._wire_preview)
+            self._wire_preview.setLine(start.x(), start.y(), scene_pos.x(), scene_pos.y())
+            event.accept()
+            return
+        self.coords_changed.emit(scene_pos.x(), scene_pos.y())
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent | None) -> None:
+        """End panning or finish a pin-to-pin wire drag."""
+        if event is None:
+            return
+        if self._wire_dragging:
+            self._wire_dragging = False
+            self._remove_preview()
+            item = self.itemAt(event.position().toPoint())
+            if (
+                isinstance(item, PinItem)
+                and self._wire_start is not None
+                and item is not self._wire_start
+            ):
+                start = self._wire_start
+                start.set_highlight(False)
+                self._wire_start = None
+                self._window.create_wire(start, item)
+            event.accept()
+            return
+        if self._panning and event.button() in (
+            Qt.MouseButton.MiddleButton,
+            Qt.MouseButton.LeftButton,
+        ):
+            self._panning = False
+            self.setCursor(
+                Qt.CursorShape.CrossCursor if self._wire_mode else Qt.CursorShape.ArrowCursor
+            )
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def _handle_pin_click(self, pin: PinItem) -> None:
+        """Start or finish a wire between two pins."""
+        if self._wire_start is None:
+            self._wire_start = pin
+            pin.set_highlight(True)
+            return
+        if pin is self._wire_start:
+            pin.set_highlight(False)
+            self._wire_start = None
+            return
+        start = self._wire_start
+        start.set_highlight(False)
+        self._wire_start = None
+        self._window.create_wire(start, pin)
+
+    def dragEnterEvent(self, event: QDragEnterEvent | None) -> None:
+        """Accept drags carrying a node kind."""
+        if event is None:
+            return
+        mime = event.mimeData()
+        if mime is not None and mime.hasFormat(NODE_MIME):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event: Any) -> None:
+        """Accept moves of node drags."""
+        mime = event.mimeData()
+        if mime is not None and mime.hasFormat(NODE_MIME):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event: QDropEvent | None) -> None:
+        """Emit node_dropped with the kind and the scene position."""
+        if event is None:
+            return
+        mime = event.mimeData()
+        if mime is not None and mime.hasFormat(NODE_MIME):
+            kind = bytes(mime.data(NODE_MIME)).decode("utf-8")
+            point = self.mapToScene(event.position().toPoint())
+            self.node_dropped.emit(kind, point.x(), point.y())
+            event.acceptProposedAction()
+        else:
+            super().dropEvent(event)
+
+    def fit(self) -> None:
+        """Fit all items into the viewport."""
+        scene = self.scene()
+        if scene is None:
+            return
+        rect = scene.itemsBoundingRect()
+        if rect.isEmpty():
+            return
+        self.fitInView(rect.adjusted(-20.0, -20.0, 20.0, 20.0), Qt.AspectRatioMode.KeepAspectRatio)
+        self.zoom_changed.emit(self.zoom_level())
+
+    def zoom_level(self) -> float:
+        """Return the current horizontal scale factor."""
+        return self.transform().m11()
+
+    @staticmethod
+    def make_node_mime(kind: str) -> QMimeData:
+        """Build the mime payload used by the palette drag."""
+        mime = QMimeData()
+        mime.setData(NODE_MIME, kind.encode("utf-8"))
+        return mime

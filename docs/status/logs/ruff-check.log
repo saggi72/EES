@@ -1,0 +1,4 @@
+# Log: ruff check — 2026-12-20 18:48:01 (UTC+7)
+# Command: .venv/Scripts/python.exe -m ruff check .
+All checks passed!
+# ExitCode: 0

@@ -1,0 +1,23 @@
+# Log: SPK-001 VTK+Qt spike — 2026-12-20 20:19:01 (UTC+7)
+# Command: .venv/Scripts/python.exe tools/spk001_vtk_qt.py
+2026-12-20 20:19:03.763 (   1.991s) [5F17DC032E69D913]vtkWin32OpenGLRenderWin:731    ERR| vtkWin32OpenGLRenderWindow (00000230590884F0): failed to get valid pixel format.
+2026-12-20 20:19:03.807 (   2.035s) [5F17DC032E69D913]vtkOpenGLRenderWindow.c:958   WARN| vtkWin32OpenGLRenderWindow (00000230590884F0): Failed to initialize OpenGL functions!
+# ExitCode: 139
+# Attempt 2 — real Windows platform — 2026-12-20 20:19:13 (UTC+7)
+vtk_version=9.7.2
+render_ms=163.1
+screenshot_saved=True
+image_size=640x480
+# ExitCode: 0
+# Attempt 3 — show before render — 2026-12-20 20:19:34 (UTC+7)
+vtk_version=9.7.2
+render_ms=53.7
+screenshot_saved=True
+image_size=640x480
+# ExitCode: 0
+# Attempt 4 — vtkWindowToImageFilter — 2026-12-20 20:19:57 (UTC+7)
+vtk_version=9.7.2
+render_ms=62.5
+screenshot_saved=True
+image_size=640x480
+# ExitCode: 0

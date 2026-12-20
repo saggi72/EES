@@ -1,0 +1,4 @@
+# Log: main.py entry point test — 2026-12-20 21:02:45 (UTC+7)
+# Command: .venv/Scripts/python.exe main.py --demo --screenshot docs/reports/main-entry-demo.png
+screenshot saved: docs\reports\main-entry-demo.png (ok=True)
+# ExitCode: 0
