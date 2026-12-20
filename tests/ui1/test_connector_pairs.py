@@ -179,7 +179,8 @@ def test_save_load_preserves_connector_pairs(tmp_path: Path) -> None:
     project, layout, _ids = _build_pair_schematic()
     path = save_project(project, layout, {}, tmp_path / "project.json")
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["format_version"] == FORMAT_VERSION == 2
+    assert data["format_version"] == FORMAT_VERSION == 3
+    assert "sheets" in data
     loaded, loaded_layout, _bends = load_project(path)
     assert set(loaded.connector_pairs) == set(project.connector_pairs)
     for pair_id, pair in project.connector_pairs.items():
@@ -198,10 +199,16 @@ def test_load_v1_project_without_pairs(tmp_path: Path) -> None:
     project, layout, _ids = _build_pair_schematic()
     path = save_project(project, layout, {}, tmp_path / "project.json")
     data = json.loads(path.read_text(encoding="utf-8"))
-    data["format_version"] = 1
-    data["engineering"].pop("connector_pairs")
+    # v1: single-sheet layout with top-level engineering/layout sections
+    sheet = data["sheets"][0]
+    v1_data = {
+        "format_version": 1,
+        "engineering": sheet["engineering"],
+        "layout": sheet["layout"],
+    }
+    v1_data["engineering"].pop("connector_pairs")
     v1_path = tmp_path / "project_v1.json"
-    v1_path.write_text(json.dumps(data), encoding="utf-8")
+    v1_path.write_text(json.dumps(v1_data), encoding="utf-8")
     loaded, _loaded_layout, _bends = load_project(v1_path)
     assert loaded.connector_pairs == {}
     assert set(loaded.nodes) == set(project.nodes)

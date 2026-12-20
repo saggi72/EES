@@ -86,6 +86,7 @@ class NodeItem(QGraphicsItem):
         on_moved: Callable[[NodeItem], None] | None = None,
         on_move_finished: Callable[[str, tuple[float, float], tuple[float, float]], None]
         | None = None,
+        on_double_clicked: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__()
         self.node_id = node.id
@@ -93,6 +94,7 @@ class NodeItem(QGraphicsItem):
         self._width, self._height = node_size(node)
         self._on_moved = on_moved
         self._on_move_finished = on_move_finished
+        self._on_double_clicked = on_double_clicked
         self._press_pos = QPointF(0.0, 0.0)
         self.pins: list[PinItem] = []
         for index, pin in enumerate(node.pins):
@@ -187,6 +189,59 @@ class NodeItem(QGraphicsItem):
                 self.node_id,
                 (self._press_pos.x(), self._press_pos.y()),
                 (self.pos().x(), self.pos().y()),
+            )
+
+    def mouseDoubleClickEvent(self, event: Any) -> None:
+        """Notify the window (CROSS_REF jump to another sheet)."""
+        super().mouseDoubleClickEvent(event)
+        if self._on_double_clicked is not None:
+            self._on_double_clicked(self.node_id)
+
+
+class TitleBlockItem(QGraphicsItem):
+    """The sheet title block drawn at the bottom of the drawing (F-F)."""
+
+    WIDTH = 560.0
+    HEIGHT = 110.0
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._lines: list[tuple[str, str]] = []
+        self.setZValue(3)
+
+    def set_fields(self, fields: list[tuple[str, str]]) -> None:
+        """Set the (label, value) rows and repaint."""
+        self._lines = fields
+        self.update()
+
+    def boundingRect(self) -> QRectF:
+        """Return the title block rectangle."""
+        return QRectF(0.0, 0.0, self.WIDTH, self.HEIGHT)
+
+    def paint(self, painter: QPainter | None, option: Any, widget: Any = None) -> None:
+        """Draw the frame, the label/value rows and the zone note."""
+        if painter is None:
+            return
+        painter.setPen(QPen(QColor(COLOR_NODE_BORDER), 0.6))
+        painter.setBrush(QBrush(QColor("#ffffff")))
+        painter.drawRect(QRectF(0.0, 0.0, self.WIDTH, self.HEIGHT))
+        font = QFont("Segoe UI")
+        font.setPixelSize(9)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(COLOR_TEXT)))
+        row_h = self.HEIGHT / max(len(self._lines), 1)
+        for index, (label, value) in enumerate(self._lines):
+            y = index * row_h
+            painter.drawLine(QPointF(0.0, y), QPointF(self.WIDTH, y))
+            painter.drawText(
+                QRectF(6.0, y, 120.0, row_h),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                label,
+            )
+            painter.drawText(
+                QRectF(130.0, y, self.WIDTH - 136.0, row_h),
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                value,
             )
 
 

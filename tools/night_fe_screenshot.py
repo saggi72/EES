@@ -29,8 +29,11 @@ def main(argv: list[str]) -> int:
     window.on_drop("BATTERY", 650.0, 200.0)
     ids = list(window.project.nodes)
     ecu_a, ecu_b, connector_a, connector_b, splice, fuse, mass, battery = ids
-    items = {nid: window.node_item(nid) for nid in ids}
-    assert all(items.values())
+    items = {}
+    for node_id in ids:
+        item = window.node_item(node_id)
+        assert item is not None
+        items[node_id] = item
     window.create_wire(items[battery].pins[0], items[fuse].pins[0])
     window.create_wire(items[fuse].pins[1], items[ecu_a].pins[0])
     window.create_wire(items[ecu_a].pins[1], items[mass].pins[0])

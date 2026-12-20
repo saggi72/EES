@@ -53,13 +53,19 @@ class Pin:
 
 @dataclass
 class Node:
-    """A schematic node with its pins (rating is used by fuses, e.g. "3A")."""
+    """A schematic node with its pins (rating is used by fuses, e.g. "3A").
+
+    CROSS_REF nodes may point at a node on another sheet through
+    ``target_sheet_id`` + ``target_node_id`` (F-F).
+    """
 
     id: str
     kind: str
     name: str
     pins: list[Pin] = field(default_factory=list)
     rating: str = ""
+    target_sheet_id: str = ""
+    target_node_id: str = ""
 
 
 @dataclass(frozen=True)

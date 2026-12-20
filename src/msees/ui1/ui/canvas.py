@@ -9,18 +9,30 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent, QMouseEvent, QPainter, QPen
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import (
+    QBrush,
+    QColor,
+    QDragEnterEvent,
+    QDropEvent,
+    QFont,
+    QMouseEvent,
+    QPainter,
+    QPen,
+)
 from PyQt6.QtWidgets import QGraphicsLineItem, QGraphicsScene, QGraphicsView
 
 from msees.ui1.constants import (
     COLOR_BG,
     COLOR_GRID,
     COLOR_WIRE,
+    COLOR_ZONE_TEXT,
     GRID_MM,
     INITIAL_SCALE,
     NODE_MIME,
     WIRE_PEN_MM,
+    ZONE_COL_MM,
+    ZONE_ROW_MM,
     ZOOM_STEP,
 )
 from msees.ui1.ui.items import PinItem
@@ -77,7 +89,7 @@ class CanvasView(QGraphicsView):
         return self._wire_mode
 
     def drawBackground(self, painter: QPainter | None, rect: Any) -> None:
-        """Fill the background and draw the millimetre grid."""
+        """Fill the background, draw the millimetre grid and the zone rulers."""
         super().drawBackground(painter, rect)
         if painter is None:
             return
@@ -97,6 +109,34 @@ class CanvasView(QGraphicsView):
         while y < rect.bottom():
             painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
             y += GRID_MM
+        self._draw_zone_rulers(painter, rect)
+
+    def _draw_zone_rulers(self, painter: QPainter, rect: Any) -> None:
+        """Draw CAD-style column letters (A, B, ...) and row numbers (1, 2, ...)."""
+        font = QFont("Segoe UI")
+        font.setPixelSize(11)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(COLOR_ZONE_TEXT)))
+        scene_rect = self.sceneRect()
+        first_col = int((rect.left() - scene_rect.left()) // ZONE_COL_MM)
+        last_col = int((rect.right() - scene_rect.left()) // ZONE_COL_MM)
+        for col in range(max(first_col, 0), last_col + 1):
+            label = chr(ord("A") + col % 26)
+            x = scene_rect.left() + col * ZONE_COL_MM + ZONE_COL_MM / 2
+            painter.drawText(
+                QRectF(x - 20.0, rect.top() + 2.0, 40.0, 16.0),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        first_row = int((rect.top() - scene_rect.top()) // ZONE_ROW_MM)
+        last_row = int((rect.bottom() - scene_rect.top()) // ZONE_ROW_MM)
+        for row in range(max(first_row, 0), last_row + 1):
+            y = scene_rect.top() + row * ZONE_ROW_MM + ZONE_ROW_MM / 2
+            painter.drawText(
+                QRectF(rect.left() + 2.0, y - 8.0, 30.0, 16.0),
+                Qt.AlignmentFlag.AlignCenter,
+                str(row + 1),
+            )
 
     def wheelEvent(self, event: Any) -> None:
         """Zoom with the mouse wheel."""
@@ -314,11 +354,17 @@ class CanvasView(QGraphicsView):
             super().dropEvent(event)
 
     def fit(self) -> None:
-        """Fit all items into the viewport."""
+        """Fit all engineering items into the viewport (title block excluded)."""
         scene = self.scene()
         if scene is None:
             return
-        rect = scene.itemsBoundingRect()
+        title_block = getattr(self._window, "_title_block_item", None)
+        rect = QRectF()
+        for item in scene.items():
+            if item is title_block:
+                continue
+            item_rect = item.sceneBoundingRect()
+            rect = item_rect if rect.isEmpty() else rect.united(item_rect)
         if rect.isEmpty():
             return
         self.fitInView(rect.adjusted(-20.0, -20.0, 20.0, 20.0), Qt.AspectRatioMode.KeepAspectRatio)

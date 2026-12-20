@@ -52,8 +52,12 @@ def test_format_version_written(tmp_path: Path) -> None:
     path = save_project(project, layout, bends, tmp_path / "project.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["format_version"] == FORMAT_VERSION
-    assert "engineering" in data
-    assert "layout" in data
+    # v3: sheets list, each with engineering/layout/title_block sections
+    assert "sheets" in data
+    sheet = data["sheets"][0]
+    assert "engineering" in sheet
+    assert "layout" in sheet
+    assert "title_block" in sheet
 
 
 def test_load_rejects_unknown_version(tmp_path: Path) -> None:

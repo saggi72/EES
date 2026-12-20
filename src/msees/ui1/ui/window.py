@@ -7,6 +7,7 @@ rendered from the models.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +25,12 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QSplitter,
+    QTabBar,
     QTabWidget,
     QToolBar,
     QToolButton,
+    QVBoxLayout,
+    QWidget,
 )
 
 from msees.ui1.commands.commands import (
@@ -43,6 +47,7 @@ from msees.ui1.commands.commands import (
     SetWireBendCommand,
 )
 from msees.ui1.constants import COLOR_BG, COLOR_PANEL
+from msees.ui1.domain.book import ProjectBook, Sheet
 from msees.ui1.domain.files import (
     ROLE_EXPORT,
     ROLE_IMPORT,
@@ -74,8 +79,8 @@ from msees.ui1.io.label_config import (
     save_label_template,
 )
 from msees.ui1.io.netlist_io import export_netlist
-from msees.ui1.io.pdf_io import export_pdf
-from msees.ui1.io.project_io import load_project, save_project
+from msees.ui1.io.pdf_io import export_book_pdf
+from msees.ui1.io.project_io import load_book, save_book
 from msees.ui1.scene.geometry import find_free_position, node_size
 from msees.ui1.scene.layout import LayoutModel
 from msees.ui1.scene.layout_engine import compute_auto_layout
@@ -83,9 +88,10 @@ from msees.ui1.scene.routes import route_points, wire_length
 from msees.ui1.ui.canvas import CanvasView
 from msees.ui1.ui.column_mapping_dialog import ColumnMappingDialog
 from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog
+from msees.ui1.ui.cross_ref_dialog import CrossRefDialog
 from msees.ui1.ui.files_window import FilesWindow
 from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
-from msees.ui1.ui.items import NodeItem, PairItem, PinItem, WireItem
+from msees.ui1.ui.items import NodeItem, PairItem, PinItem, TitleBlockItem, WireItem
 from msees.ui1.ui.jig_dialog import JigDialog
 from msees.ui1.ui.jig_window import JigWindow
 from msees.ui1.ui.label_format_dialog import LabelFormatDialog
@@ -123,6 +129,16 @@ class MainWindow(QMainWindow):
         self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
         self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
         self._pinned_nodes: set[str] = set()
+        self.book = ProjectBook()
+        self.book.sheets.append(
+            Sheet(
+                id="sheet-1",
+                name="Sheet-01",
+                project=self.project,
+                layout=self.layout_model,
+                wire_bends=self.wire_bends,
+            )
+        )
         self.setWindowTitle("MS EES — Trình soạn sơ đồ (UI-1)")
         self.resize(1100, 750)
         self.setStyleSheet(f"QWidget {{ background: {COLOR_PANEL}; }}")
@@ -131,6 +147,10 @@ class MainWindow(QMainWindow):
         self._canvas = CanvasView(self)
         self._canvas.node_dropped.connect(self.on_drop)
         self._canvas.coords_changed.connect(self._on_coords)
+        self._title_block_item = TitleBlockItem()
+        self._title_block_item.setPos(40.0, 980.0)
+        self._scene().addItem(self._title_block_item)
+        self._update_title_block()
         self._properties = PropertiesPanel(self)
         self._properties.setMinimumWidth(250)
         self._pin_table = PinTable(self)
@@ -147,9 +167,20 @@ class MainWindow(QMainWindow):
         history_dock.hide()
         self._history_dock = history_dock
         self.undo_stack.indexChanged.connect(self._refresh_history)
+        self._sheet_tabs = QTabBar()
+        self._sheet_tabs.setExpanding(False)
+        self._sheet_tabs.setDrawBase(False)
+        self._sheet_tabs.currentChanged.connect(self.switch_sheet)
+        self._sheet_tabs.addTab("Sheet-01")
+        canvas_container = QWidget()
+        canvas_layout = QVBoxLayout(canvas_container)
+        canvas_layout.setContentsMargins(0, 0, 0, 0)
+        canvas_layout.setSpacing(0)
+        canvas_layout.addWidget(self._sheet_tabs)
+        canvas_layout.addWidget(self._canvas)
         top = QSplitter(Qt.Orientation.Horizontal)
         top.addWidget(self._palette)
-        top.addWidget(self._canvas)
+        top.addWidget(canvas_container)
         top.addWidget(self._properties)
         top.setStretchFactor(1, 1)
         central = QSplitter(Qt.Orientation.Vertical)
@@ -220,6 +251,12 @@ class MainWindow(QMainWindow):
         pair_action = schematic_menu.addAction("Nối cặp connector...")
         if pair_action is not None:
             pair_action.triggered.connect(self.open_connector_pair_dialog)
+        sheet_action = schematic_menu.addAction("Thêm sheet")
+        if sheet_action is not None:
+            sheet_action.triggered.connect(self.add_sheet)
+        cross_action = schematic_menu.addAction("Đặt tham chiếu CROSS_REF...")
+        if cross_action is not None:
+            cross_action.triggered.connect(self.open_cross_ref_dialog)
         data_menu = bar.addMenu("Dữ liệu")
         if data_menu is None:
             return
@@ -402,7 +439,10 @@ class MainWindow(QMainWindow):
         self.project.nodes[node.id] = node
         self.layout_model.set(node.id, x, y)
         item = NodeItem(
-            node, on_moved=self._on_node_item_moved, on_move_finished=self._on_node_move_finished
+            node,
+            on_moved=self._on_node_item_moved,
+            on_move_finished=self._on_node_move_finished,
+            on_double_clicked=self._on_node_double_clicked,
         )
         item.setPos(x, y)
         self._scene().addItem(item)
@@ -513,6 +553,7 @@ class MainWindow(QMainWindow):
                 node,
                 on_moved=self._on_node_item_moved,
                 on_move_finished=self._on_node_move_finished,
+                on_double_clicked=self._on_node_double_clicked,
             )
             x, y = self.layout_model.get(node_id)
             replacement.setPos(x, y)
@@ -635,6 +676,7 @@ class MainWindow(QMainWindow):
         self._stats_label.setText(
             f"{len(self.project.nodes)} nút · {len(self.project.wires)} dây · {total_length:.0f} mm"
         )
+        self._update_title_block()
 
     # -------------------------------------------------------------- actions
     def on_drop(self, kind: str, x: float, y: float) -> None:
@@ -1312,15 +1354,10 @@ class MainWindow(QMainWindow):
             self._status(f"Xuất PDF: {path} ({'OK' if ok else 'LỖI'})")
 
     def export_pdf(self, path: Path) -> bool:
-        """Write the schematic to a PDF with a title block."""
+        """Write every sheet to a PDF with title block and zone rulers (F-F)."""
         try:
-            export_pdf(
-                self.project,
-                self.layout_model,
-                self.wire_bends,
-                path,
-                project_name=self._project_name,
-            )
+            self._sync_active_sheet()
+            export_book_pdf(self.book, path, project_name=self._project_name)
             self._registry.add(path.name, ROLE_EXPORT, "PDF", source=str(path))
             return True
         except OSError:
@@ -1352,17 +1389,137 @@ class MainWindow(QMainWindow):
             self.open_from(Path(path))
 
     def save_to(self, path: Path) -> None:
-        """Save the project to *path* (F9)."""
-        save_project(self.project, self.layout_model, self.wire_bends, path)
+        """Save the whole book to *path* (F9/F-F)."""
+        self._sync_active_sheet()
+        save_book(self.book, path)
         self._current_path = path
-        self._status(f"Đã lưu: {path}")
+        self._status(f"Đã lưu: {path} ({len(self.book.sheets)} sheet)")
 
     def open_from(self, path: Path) -> None:
-        """Open a project from *path* (F9)."""
-        project, layout, bends = load_project(path)
-        self._load_project(project, layout, bends)
+        """Open a book from *path* (v1/v2 files load as one sheet)."""
+        book = load_book(path)
+        self.book = book
+        self._rebuild_sheet_tabs()
+        sheet = book.active()
+        self._load_project(sheet.project, sheet.layout, sheet.wire_bends)
+        self._update_title_block()
         self._current_path = path
-        self._status(f"Đã mở: {path}")
+        self._status(f"Đã mở: {path} ({len(book.sheets)} sheet)")
+
+    # ------------------------------------------------------------ sheets (F-F)
+    def _sync_active_sheet(self) -> None:
+        """Store the live models back into the active sheet."""
+        sheet = self.book.active()
+        sheet.project = self.project
+        sheet.layout = self.layout_model
+        sheet.wire_bends = self.wire_bends
+
+    def _rebuild_sheet_tabs(self) -> None:
+        """Rebuild the sheet tab bar from the book."""
+        self._sheet_tabs.blockSignals(True)
+        while self._sheet_tabs.count():
+            self._sheet_tabs.removeTab(0)
+        for sheet in self.book.sheets:
+            self._sheet_tabs.addTab(sheet.name)
+        self._sheet_tabs.setCurrentIndex(self.book.active_index)
+        self._sheet_tabs.blockSignals(False)
+
+    def switch_sheet(self, index: int) -> None:
+        """Make sheet *index* active and render it."""
+        if index < 0 or index >= len(self.book.sheets):
+            return
+        if index == self.book.active_index and self.book.sheets[index].project is self.project:
+            return
+        self._sync_active_sheet()
+        self.book.active_index = index
+        sheet = self.book.sheets[index]
+        self._load_project(sheet.project, sheet.layout, sheet.wire_bends)
+        self._update_title_block()
+        self._status(f"Sheet: {sheet.name}")
+
+    def add_sheet(self) -> None:
+        """Append a new sheet and switch to it."""
+        self._sync_active_sheet()
+        sheet = self.book.add_sheet()
+        self._sheet_tabs.blockSignals(True)
+        self._sheet_tabs.addTab(sheet.name)
+        self._sheet_tabs.blockSignals(False)
+        self._sheet_tabs.setCurrentIndex(len(self.book.sheets) - 1)
+        self.switch_sheet(len(self.book.sheets) - 1)
+        self._status(f"Đã thêm {sheet.name}")
+
+    def _update_title_block(self) -> None:
+        """Refresh the title block item from the active sheet and place it below the content."""
+        sheet = self.book.active()
+        title_block = sheet.title_block
+        self._title_block_item.set_fields(
+            [
+                ("Dự án", self._project_name),
+                ("Sheet", sheet.name),
+                ("Tên bản vẽ", title_block.title or sheet.name),
+                ("Số bản vẽ", title_block.drawing_no or "TBD"),
+                ("Phiên bản", title_block.revision or "TBD"),
+                ("Ngày", title_block.date or date.today().isoformat()),
+                ("Người vẽ", title_block.author or "TBD"),
+            ]
+        )
+        max_bottom = 0.0
+        for node in self.project.nodes.values():
+            x, y = self.layout_model.get(node.id)
+            _width, height = node_size(node)
+            max_bottom = max(max_bottom, y + height)
+        self._title_block_item.setPos(40.0, max_bottom + 80.0)
+
+    def _on_node_double_clicked(self, node_id: str) -> None:
+        """Jump to the target sheet/node of a CROSS_REF (F-F)."""
+        node = self.project.nodes.get(node_id)
+        if node is None or node.kind != "CROSS_REF":
+            return
+        if not node.target_sheet_id:
+            self._status("CROSS_REF chưa có sheet đích")
+            return
+        try:
+            sheet = self.book.sheet(node.target_sheet_id)
+        except KeyError:
+            self._status("CROSS_REF trỏ tới sheet không tồn tại")
+            return
+        index = self.book.sheets.index(sheet)
+        self._sheet_tabs.setCurrentIndex(index)
+        self.switch_sheet(index)
+        if node.target_node_id:
+            self.select_node_on_canvas(node.target_node_id)
+        self._status(f"CROSS_REF → {sheet.name}")
+
+    def set_cross_ref(self, node_id: str, sheet_id: str, target_node_id: str) -> None:
+        """Point a CROSS_REF node at a node on another sheet."""
+        node = self.project.nodes.get(node_id)
+        if node is None or node.kind != "CROSS_REF":
+            return
+        node.target_sheet_id = sheet_id
+        node.target_node_id = target_node_id
+        self._status(f"CROSS_REF {node.name} → {self.book.sheet_name(sheet_id)}")
+
+    def open_cross_ref_dialog(self) -> None:
+        """Pick the selected CROSS_REF and point it at a node on another sheet."""
+        selected = [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+        cross_refs = [
+            node_id
+            for node_id in selected
+            if self.project.nodes.get(node_id) is not None
+            and self.project.nodes[node_id].kind == "CROSS_REF"
+        ]
+        if not cross_refs:
+            self._status("Chọn một nút CROSS_REF trước")
+            return
+        self._sync_active_sheet()
+        dialog = CrossRefDialog(self.book, self.book.active().id, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        sheet_id, target_node_id = dialog.selection()
+        if sheet_id and target_node_id:
+            self.set_cross_ref(cross_refs[0], sheet_id, target_node_id)
 
     def _load_project(
         self,
@@ -1381,6 +1538,7 @@ class MainWindow(QMainWindow):
                 node,
                 on_moved=self._on_node_item_moved,
                 on_move_finished=self._on_node_move_finished,
+                on_double_clicked=self._on_node_double_clicked,
             )
             item.setPos(x, y)
             self._scene().addItem(item)
@@ -1416,6 +1574,9 @@ class MainWindow(QMainWindow):
         self.project = Project()
         self.layout_model = LayoutModel()
         self.wire_bends = {}
+        self._title_block_item = TitleBlockItem()
+        self._title_block_item.setPos(40.0, 980.0)
+        self._scene().addItem(self._title_block_item)
 
     # ------------------------------------------------------------- helpers
     @property
