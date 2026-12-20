@@ -105,4 +105,5 @@
 | 2026-12-20 21:53:29 | Viết file tóm tắt chức năng hiện tại: docs/status/feature-summary.md | DONE | `docs/status/feature-summary.md` |
 | 2026-12-20 21:55:42 | Gộp toàn bộ báo cáo vào 1 file duy nhất: docs/BAO-CAO.md | DONE | `docs/BAO-CAO.md` |
 | 2026-12-20 22:10 | Phiên đêm: ghi giờ bắt đầu 22:08, backup commit `5d7d082` + nhánh `night-2026-12-20` | DONE | `git log`, `docs/status/night-plan.md` |
-| 2026-12-20 22:25 | F-A self-audit: pytest 213 passed/85%, ruff sạch, mypy 138 file, dependency OK; hạ 4 mục thiếu test về NOT_VERIFIED; sửa 7 mâu thuẫn tài liệu | PASSED | `docs/status/self-audit.md`, `docs/status/logs/night-fa-*.log` |
+| 2026-12-20 22:11 | F-A self-audit: pytest 213 passed/85%, ruff sạch, mypy 138 file, dependency OK; hạ 4 mục thiếu test về NOT_VERIFIED; sửa 7 mâu thuẫn tài liệu | PASSED | `docs/status/self-audit.md`, `docs/status/logs/night-fa-*.log` |
+| 2026-12-20 22:17 | F-B connector nối giữa chừng: domain ConnectorPair + nets.py union-find, net/JIG lần xuyên qua cặp, JSON format_version 2 (nhập được v1), dialog + lệnh undo, 14 test mới (227 tổng); thử tắt tính năng → 2 test FAIL đúng | PASSED | `tests/ui1/test_connector_pairs.py`, `docs/reports/night-fb-connector-pair.png` |

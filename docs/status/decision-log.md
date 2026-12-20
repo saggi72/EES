@@ -61,5 +61,5 @@ Mỗi quyết định tự đưa ra khi không có người dùng (Phụ lục A
 | D-055 | 21:40 | Hẹn lịch đêm bằng Windows Task Scheduler "MSEES-Nightly" (30 phút/lần, 21:45-06:15) | Runner tự no-op ban ngày (6h-21h); log nightly.log | Xóa task: Unregister-ScheduledTask MSEES-Nightly |
 | D-056 | 21:50 | Thêm BATTERY/GROUND kinds + rating cho Fuse theo ảnh tham chiếu | Renderer vẽ ký hiệu battery/ground, badge rating đỏ; demo tái tạo sơ đồ tham chiếu | Mở rộng tự nhiên, giữ domain thuần | Tắt nếu không cần |
 | D-057 | 22:10 | Backup trước phiên đêm khi repo chưa có commit | Commit toàn bộ trạng thái (`5d7d082`) rồi tạo nhánh `night-2026-12-20` | Mục 5 prompt đêm; repo có git nhưng 0 commit | `git reset --soft` / xóa nhánh nếu cần |
-| D-058 | 22:25 | CR-001 đang ghi ACCEPTED trong tài liệu | Đổi thành PROPOSED — chờ người dùng duyệt | Chỉ thị người dùng 22:08: CR-001 chưa được duyệt | Người dùng duyệt thì đổi lại ACCEPTED |
-| D-059 | 22:25 | 4 mục PASSED thiếu test (hover pin/dây, F1 help, menu DXF/Excel) | Hạ NOT_VERIFIED trong `ui1-report.md` | Quy tắc bằng chứng mục 3 prompt đêm | Thêm test rồi nâng lại PASSED |
+| D-058 | 22:11 | CR-001 đang ghi ACCEPTED trong tài liệu | Đổi thành PROPOSED — chờ người dùng duyệt | Chỉ thị người dùng 22:08: CR-001 chưa được duyệt | Người dùng duyệt thì đổi lại ACCEPTED |
+| D-059 | 22:11 | 4 mục PASSED thiếu test (hover pin/dây, F1 help, menu DXF/Excel) | Hạ NOT_VERIFIED trong `ui1-report.md` | Quy tắc bằng chứng mục 3 prompt đêm | Thêm test rồi nâng lại PASSED |

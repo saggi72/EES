@@ -10,7 +10,7 @@
 
 ## 1. Kết luận
 
-**UI-1 `COMPLETE`** — toàn bộ F1–F10 và A1–A9 đạt, **86 test UI-1 PASSED** (tổng suite 213 PASSED, coverage 85%), ảnh xác minh `docs/reports/ui1-demo.png`. (Cập nhật 2026-12-20 22:25 theo self-audit F-A.)
+**UI-1 `COMPLETE`** — toàn bộ F1–F10 và A1–A9 đạt, **86 test UI-1 PASSED** (tổng suite 213 PASSED, coverage 85%), ảnh xác minh `docs/reports/ui1-demo.png`. (Cập nhật 2026-12-20 22:11 theo self-audit F-A.)
 
 ## 1b. Tính năng chuyên nghiệp bổ sung (D-047, D-048)
 

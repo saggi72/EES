@@ -2,7 +2,7 @@
 
 | Trường | Giá trị |
 |---|---|
-| Thời điểm chạy | 2026-12-20 22:08–22:25 (UTC+7) |
+| Thời điểm chạy | 2026-12-20 22:08–22:11 (UTC+7) |
 | Căn cứ | Master Prompt đêm v1.0, mục F-A |
 | Phạm vi | Chỉ kiểm tra + sửa tài liệu trạng thái; **không sửa mã nghiệp vụ, không sửa test** |
 | Kết luận | Baseline xanh (213 passed); 4 mục PASSED thiếu test bị hạ `NOT_VERIFIED`; 5 mâu thuẫn tài liệu đã sửa |

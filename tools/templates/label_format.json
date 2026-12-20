@@ -1,0 +1,4 @@
+{
+  "format_version": 1,
+  "template": "{segment}_{cross_section} {color} {wire_type}"
+}

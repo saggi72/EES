@@ -64,9 +64,15 @@ from msees.ui1.domain.model import (
 )
 from msees.ui1.domain.validation import validate_project
 from msees.ui1.io.bom_io import export_bom
+from msees.ui1.io.column_mapping import ImportResult
 from msees.ui1.io.db_io import load_project_db, save_project_db
 from msees.ui1.io.dxf_io import export_dxf, import_dxf
 from msees.ui1.io.excel_io import export_xlsx, import_xlsx
+from msees.ui1.io.label_config import (
+    DEFAULT_CONFIG_PATH,
+    load_label_template,
+    save_label_template,
+)
 from msees.ui1.io.netlist_io import export_netlist
 from msees.ui1.io.pdf_io import export_pdf
 from msees.ui1.io.project_io import load_project, save_project
@@ -74,12 +80,14 @@ from msees.ui1.scene.geometry import find_free_position, node_size
 from msees.ui1.scene.layout import LayoutModel
 from msees.ui1.scene.routes import route_points, wire_length
 from msees.ui1.ui.canvas import CanvasView
+from msees.ui1.ui.column_mapping_dialog import ColumnMappingDialog
 from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog
 from msees.ui1.ui.files_window import FilesWindow
 from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
 from msees.ui1.ui.items import NodeItem, PairItem, PinItem, WireItem
 from msees.ui1.ui.jig_dialog import JigDialog
 from msees.ui1.ui.jig_window import JigWindow
+from msees.ui1.ui.label_format_dialog import LabelFormatDialog
 from msees.ui1.ui.new_project_dialog import NewProjectDialog
 from msees.ui1.ui.panels import (
     PaletteWidget,
@@ -108,6 +116,7 @@ class MainWindow(QMainWindow):
         self._pair_items: dict[str, PairItem] = {}
         self._current_path: Path | None = None
         self._project_name = "Project_Moi"
+        self.label_template = load_label_template(DEFAULT_CONFIG_PATH)
         self._registry = FileRegistry(self._project_name)
         self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
         self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
@@ -211,6 +220,7 @@ class MainWindow(QMainWindow):
         for label, handler in (
             ("Nhập DXF", self.import_dxf_dialog),
             ("Nhập Excel", self.import_excel_dialog),
+            ("Nhập CSV", self.import_csv_dialog),
             ("Xuất DXF", self.export_dxf_dialog),
             ("Xuất Excel", self.export_excel_dialog),
             ("Lưu DB", self.save_db_dialog),
@@ -231,6 +241,9 @@ class MainWindow(QMainWindow):
         settings_menu = bar.addMenu("Cài đặt")
         if settings_menu is None:
             return
+        label_action = settings_menu.addAction("Quy ước nhãn dây...")
+        if label_action is not None:
+            label_action.triggered.connect(self.open_label_format_dialog)
         help_action = settings_menu.addAction("Trợ giúp")
         if help_action is not None:
             help_action.triggered.connect(self.show_help)
@@ -546,7 +559,7 @@ class MainWindow(QMainWindow):
         if start is None or end is None:
             return
         points = route_points(start, end, self.wire_bends.get(wire_id))
-        item.set_route(points, format_wire_label(wire))
+        item.set_route(points, format_wire_label(wire, self.label_template))
         item.set_color(wire.color)
 
     def refresh_all_wires(self) -> None:
@@ -579,7 +592,7 @@ class MainWindow(QMainWindow):
                     if (
                         wire.endpoint_a.node_id == node.id and wire.endpoint_a.pin_id == pin.id
                     ) or (wire.endpoint_b.node_id == node.id and wire.endpoint_b.pin_id == pin.id):
-                        wire_label = format_wire_label(wire)
+                        wire_label = format_wire_label(wire, self.label_template)
                         colour = wire.color
                         wire_type = wire.wire_type
                         pin_length = f"{self._wire_length(wire):.1f}"
@@ -605,7 +618,7 @@ class MainWindow(QMainWindow):
             wire_rows.append(
                 (
                     wire.id,
-                    format_wire_label(wire),
+                    format_wire_label(wire, self.label_template),
                     self.project.endpoint_label(wire.endpoint_a),
                     self.project.endpoint_label(wire.endpoint_b),
                     f"{length:.1f}",
@@ -966,7 +979,7 @@ class MainWindow(QMainWindow):
                 for wire in self.project.wires.values():
                     writer.writerow(
                         [
-                            format_wire_label(wire),
+                            format_wire_label(wire, self.label_template),
                             self.project.endpoint_label(wire.endpoint_a),
                             self.project.endpoint_label(wire.endpoint_b),
                             wire.segment_ref,
@@ -1050,19 +1063,75 @@ class MainWindow(QMainWindow):
             return False
 
     def import_excel_dialog(self) -> None:
-        """Ask for a path and load a project from an XLSX file."""
+        """Ask for a path, map columns, then load a project from an XLSX file."""
         path, _ = QFileDialog.getOpenFileName(self, "Nhập Excel", "", "Excel (*.xlsx)")
         if path:
-            self.import_excel(Path(path))
-            self._status(
-                f"Nhập Excel: {len(self.project.nodes)} nút, {len(self.project.wires)} dây"
-            )
+            self.import_excel_mapped(Path(path))
+
+    def import_excel_mapped(self, path: Path) -> ImportResult | None:
+        """Open the column-mapping dialog and import the validated result."""
+        dialog = ColumnMappingDialog(path, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        result = dialog.import_result()
+        if result is None:
+            return None
+        self._load_project(result.project, result.layout, {})
+        self._registry.add(path.name, ROLE_IMPORT, "Excel", source=str(path))
+        self._status(
+            f"Nhập Excel: {result.imported_pins} pin, {result.imported_wires} dây,"
+            f" {len(result.issues)} dòng lỗi"
+        )
+        return result
 
     def import_excel(self, path: Path) -> None:
         """Replace the current project with the one read from an XLSX file."""
         project, layout = import_xlsx(path)
         self._load_project(project, layout, {})
         self._registry.add(path.name, ROLE_IMPORT, "Excel", source=str(path))
+
+    def import_csv_dialog(self) -> None:
+        """Ask for a path, map columns, then add wires from a CSV file."""
+        path, _ = QFileDialog.getOpenFileName(self, "Nhập CSV", "", "CSV (*.csv)")
+        if path:
+            self.import_csv_mapped(Path(path))
+
+    def import_csv_mapped(self, path: Path) -> ImportResult | None:
+        """Open the column-mapping dialog and merge the CSV wires into the project."""
+        dialog = ColumnMappingDialog(path, self, base_project=self.project)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        result = dialog.import_result()
+        if result is None:
+            return None
+        for node in result.project.nodes.values():
+            self.project.nodes[node.id] = node
+            x, y = result.layout.get(node.id)
+            self.layout_model.set(node.id, x, y)
+        for wire in result.project.wires.values():
+            self.insert_wire(wire)
+        self._registry.add(path.name, ROLE_IMPORT, "CSV", source=str(path))
+        self._status(
+            f"Nhập CSV: {result.imported_wires} dây, {len(result.issues)} dòng lỗi"
+        )
+        return result
+
+    # ------------------------------------------------------- label convention
+    def set_label_template(self, template: str) -> None:
+        """Change the wire-label template and re-render every label."""
+        self.label_template = template
+        self.refresh_all_wires()
+        self._refresh_tables()
+
+    def open_label_format_dialog(self) -> None:
+        """Edit the label convention and save it to ``label_format.json``."""
+        dialog = LabelFormatDialog(self.label_template, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        template = dialog.template()
+        save_label_template(template, DEFAULT_CONFIG_PATH)
+        self.set_label_template(template)
+        self._status(f"Quy ước nhãn dây: {template}")
 
     # ------------------------------------------------------------ JIG / DB
     def open_jig_dialog(self) -> None:
