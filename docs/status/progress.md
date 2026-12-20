@@ -104,3 +104,5 @@
 | 2026-12-20 21:44:27 | JIG reference renderer: BATTERY/GROUND kinds, fuse rating badge, demo tái tạo sơ đồ tham chiếu (SGC/MHU/USB/ETH/SVM/anten, dây đỏ-đen-xanh) — 86 UI-1 test | PASSED | `docs/reports/jig-reference-demo.png`, `tools/jig_reference_demo.py` |
 | 2026-12-20 21:53:29 | Viết file tóm tắt chức năng hiện tại: docs/status/feature-summary.md | DONE | `docs/status/feature-summary.md` |
 | 2026-12-20 21:55:42 | Gộp toàn bộ báo cáo vào 1 file duy nhất: docs/BAO-CAO.md | DONE | `docs/BAO-CAO.md` |
+| 2026-12-20 22:10 | Phiên đêm: ghi giờ bắt đầu 22:08, backup commit `5d7d082` + nhánh `night-2026-12-20` | DONE | `git log`, `docs/status/night-plan.md` |
+| 2026-12-20 22:25 | F-A self-audit: pytest 213 passed/85%, ruff sạch, mypy 138 file, dependency OK; hạ 4 mục thiếu test về NOT_VERIFIED; sửa 7 mâu thuẫn tài liệu | PASSED | `docs/status/self-audit.md`, `docs/status/logs/night-fa-*.log` |

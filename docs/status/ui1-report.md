@@ -10,14 +10,14 @@
 
 ## 1. Kết luận
 
-**UI-1 `COMPLETE`** — toàn bộ F1–F10 và A1–A9 đạt, **43 test UI-1 PASSED** (tổng suite 170 PASSED, coverage 86%), ảnh xác minh `docs/reports/ui1-demo.png`.
+**UI-1 `COMPLETE`** — toàn bộ F1–F10 và A1–A9 đạt, **86 test UI-1 PASSED** (tổng suite 213 PASSED, coverage 85%), ảnh xác minh `docs/reports/ui1-demo.png`. (Cập nhật 2026-12-20 22:25 theo self-audit F-A.)
 
 ## 1b. Tính năng chuyên nghiệp bổ sung (D-047, D-048)
 
 | Tính năng | Trạng thái | Bằng chứng |
 |---|---|---|
 | Màu dây theo thuộc tính (B/BK/R/W/G/Y/BL/BR/GR/O/P) | PASSED | `test_wire_item_colour_follows_attribute`, ảnh |
-| Hover pin phóng to (feedback wire mode) | PASSED | code + ảnh |
+| Hover pin phóng to (feedback wire mode) | NOT_VERIFIED | chỉ code + ảnh, không có test (self-audit F-A) |
 | Space-pan (chuẩn CAD: giữ Space + kéo trái) | PASSED | `test_space_pan` |
 | Copy/Paste nút + dây (UUID mới, undoable) | PASSED | `test_copy_paste_nodes_and_wires` |
 | Zoom to selection | PASSED | `test_zoom_to_selection` |
@@ -32,15 +32,15 @@
 | **Kéo dây pin→pin có preview nét đứt** (giữ cả click-click) | PASSED | `test_drag_wire_pin_to_pin` |
 | **Tìm nút** theo tên | PASSED | `test_find_node`, `test_find_node_not_found` |
 | **Xuất CSV** danh sách dây (UTF-8 BOM cho Excel) | PASSED | `test_export_csv` |
-| **Trợ giúp phím tắt (F1)** | PASSED | `show_help` |
+| **Trợ giúp phím tắt (F1)** | NOT_VERIFIED | chỉ code, không có test (self-audit F-A) |
 | **Hiển thị zoom %** trên status bar | PASSED | `test_zoom_label_updates` |
-| **Hover dây** phóng to nét | PASSED | code |
+| **Hover dây** phóng to nét | NOT_VERIFIED | chỉ code, không có test (self-audit F-A) |
 | **Cột "Dài (mm)"** trong bảng dây | PASSED | `test_wire_table_length_column` |
 | **Xuất DXF** (ezdxf, layer NODES/WIRES/TEXT, INSUNITS mm, audit L2 sạch) | PASSED | `test_dxf_export_l2`, `test_dxf_export_entity_counts` |
 | **Nhập DXF** (snap endpoint vào pin gần nhất, entity khác báo unsupported, undoable) | PASSED | `test_dxf_roundtrip_recreates_wire`, `test_dxf_import_reports_unsupported` |
 | **Xuất Excel** (2 sheet Pins + Wires, đủ cột kỹ thuật + độ dài) | PASSED | `test_excel_export_sheets` |
 | **Nhập Excel** (resolve "Node.Pin", rebuild project + layout) | PASSED | `test_excel_roundtrip`, `test_window_import_excel_replaces_project` |
-| **Menu DXF/Excel trên toolbar** (Xuất/Nhập DXF, Xuất/Nhập Excel) | PASSED | `window.py` + ảnh |
+| **Menu DXF/Excel trên toolbar** (Xuất/Nhập DXF, Xuất/Nhập Excel) | NOT_VERIFIED | chỉ code + ảnh, không có test riêng (self-audit F-A); nhập/xuất DXF/Excel có test riêng |
 | **Template mẫu Excel/DXF** (`tools/templates/`: pins_wires_template.xlsx, schematic_template.dxf, README) | PASSED | `test_templates.py`, `templates-verify.log` |
 
 ## 1c. Làm lại giao diện theo 5 mockup (D-052, D-053)
@@ -146,4 +146,4 @@ tools/ui1_demo.py         # demo + chụp ảnh
 .venv\Scripts\python.exe tools\ui1_demo.py --screenshot out.png
 ```
 
-**Chưa làm nhập DXF/Excel, JIG, DB. Chờ người dùng duyệt giao diện.**
+**Đã làm nhập DXF/Excel, JIG, DB (xem §1b/1c). Chờ người dùng duyệt giao diện.**

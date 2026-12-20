@@ -1,0 +1,174 @@
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+.....................................................................    [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\ezdxf\queryparser.py:50
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:50: PyparsingDeprecationWarning: 'addParseAction' deprecated - use 'add_parse_action'
+    number.addParseAction(lambda t: float(t[0]))  # convert to float
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:51
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:51: PyparsingDeprecationWarning: 'addParseAction' deprecated - use 'add_parse_action'
+    string_ = quotedString.addParseAction(lambda t: t[0][1:-1])  # remove quotes
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:57
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:57: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    Relation = oneOf(["==", "!=", "<", "<=", ">", ">=", "?", "!?"])
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:63
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:63: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("EntityQuery")
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:65
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:65: PyparsingDeprecationWarning: 'infixNotation' deprecated - use 'infix_notation'
+    InfixBoolQuery = infixNotation(
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:72
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:72: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    ).setResultsName("AttribQuery")
+
+.venv\Lib\site-packages\ezdxf\queryparser.py:74
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\queryparser.py:74: PyparsingDeprecationWarning: 'setResultsName' deprecated - use 'set_results_name'
+    AttribQueryOptions = Literal("i").setResultsName("AttribQueryOptions")
+
+tests/ui1/test_dxf_excel.py::test_dxf_export_l2
+tests/ui1/test_dxf_excel.py::test_dxf_export_l2
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\ezdxf\query.py:504: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+    query_args = EntityQueryParser.parseString(query, parseAll=True)
+
+tests/ui1/test_dxf_excel.py::test_dxf_export_l2
+tests/ui1/test_dxf_excel.py::test_dxf_export_l2
+  C:\Users\sangnm5\PycharmProjects\MS EES\.venv\Lib\site-packages\pyparsing\util.py:478: PyparsingDeprecationWarning: 'parseAll' argument is deprecated, use 'parse_all'
+    return fn(self, *args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.12.3-final-0 _______________
+
+Name                                                     Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------------------------------------
+src\msees\__init__.py                                        1      0      0      0   100%
+src\msees\automotive\__init__.py                             0      0      0      0   100%
+src\msees\automotive\ecu\__init__.py                         0      0      0      0   100%
+src\msees\automotive\ee_architecture\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_drawing\__init__.py             0      0      0      0   100%
+src\msees\automotive\harness_geometry\__init__.py            0      0      0      0   100%
+src\msees\automotive\harness_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\automotive\harness_models.py                      55      0      0      0   100%
+src\msees\automotive\harness_service.py                     80      2     12      3    95%   80, 97, 160->159
+src\msees\automotive\harness_topology\__init__.py            0      0      0      0   100%
+src\msees\automotive\jig\__init__.py                         0      0      0      0   100%
+src\msees\automotive\jig\models.py                          28      0      0      0   100%
+src\msees\automotive\jig\service.py                         93      5     38      9    89%   60, 62, 65, 87->86, 130, 134->133, 136->133, 138->133, 140->124, 153
+src\msees\automotive\manufacturing_models.py                54      0      0      0   100%
+src\msees\automotive\manufacturing_service.py               50      0      4      0   100%
+src\msees\automotive\models.py                              65      0      0      0   100%
+src\msees\automotive\network\__init__.py                     0      0      0      0   100%
+src\msees\automotive\power\__init__.py                       0      0      0      0   100%
+src\msees\automotive\protection\__init__.py                  0      0      0      0   100%
+src\msees\automotive\service.py                             85      0      8      0   100%
+src\msees\industrial\__init__.py                             0      0      0      0   100%
+src\msees\industrial\cabinet\__init__.py                     0      0      0      0   100%
+src\msees\industrial\cabinet_3d\__init__.py                  0      0      0      0   100%
+src\msees\industrial\cabinet_manufacturing\__init__.py       0      0      0      0   100%
+src\msees\industrial\models.py                             114      0      0      0   100%
+src\msees\industrial\panel_layout\__init__.py                0      0      0      0   100%
+src\msees\industrial\plc_io\__init__.py                      0      0      0      0   100%
+src\msees\industrial\power\__init__.py                       0      0      0      0   100%
+src\msees\industrial\schematic\__init__.py                   0      0      0      0   100%
+src\msees\industrial\service.py                            121      0     12      1    99%   314->313
+src\msees\industrial\terminals\__init__.py                   0      0      0      0   100%
+src\msees\persistence\__init__.py                            0      0      0      0   100%
+src\msees\persistence\base.py                               20      0      0      0   100%
+src\msees\persistence\dump.py                               20      0      4      0   100%
+src\msees\persistence\models.py                             28      0      0      0   100%
+src\msees\persistence\registry.py                           13      0      0      0   100%
+src\msees\presentation\__init__.py                           0      0      0      0   100%
+src\msees\presentation\canvas.py                            68     30     22      2    49%   49-51, 61-73, 78-93, 97-99, 107
+src\msees\presentation\schematic_editor.py                 218     50     68     20    69%   61-66, 94-101, 150-153, 157-160, 164-170, 179->182, 184-187, 191-198, 219->221, 222->224, 225->228, 246->exit, 266, 269, 271, 275, 277->276, 278->277, 280, 287-288, 301, 304, 315, 317->313, 327, 331-336
+src\msees\shared\__init__.py                                 0      0      0      0   100%
+src\msees\shared\bom_revision\__init__.py                    0      0      0      0   100%
+src\msees\shared\bom_revision\revision.py                   44      1      6      1    96%   69
+src\msees\shared\bom_revision\rtm.py                        29      2     10      2    90%   58, 66
+src\msees\shared\cad_export\__init__.py                      0      0      0      0   100%
+src\msees\shared\cad_export\dxf_adapter.py                  46      2     20      3    92%   64, 70, 77->52
+src\msees\shared\cad_export\engine.py                       69      3     12      2    94%   57, 62, 90
+src\msees\shared\cad_export\glb_adapter.py                  64      3     14      3    92%   152, 181, 184
+src\msees\shared\cad_export\svg_pdf_adapter.py              62      5     24      4    87%   53-54, 64->41, 105-107, 110->95
+src\msees\shared\connectivity\__init__.py                    0      0      0      0   100%
+src\msees\shared\connectivity\graph.py                      35      0      8      0   100%
+src\msees\shared\connectivity\models.py                     35      0      0      0   100%
+src\msees\shared\connectivity\panel.py                      11      0      0      0   100%
+src\msees\shared\connectivity\rules.py                      31      0      2      0   100%
+src\msees\shared\connectivity\service.py                    85      4     28      6    91%   63, 93, 102, 106, 112->108, 116->108
+src\msees\shared\devices\__init__.py                         0      0      0      0   100%
+src\msees\shared\devices\models.py                          25      0      0      0   100%
+src\msees\shared\devices\service.py                         16      2      0      0    88%   30-31
+src\msees\shared\drawing\__init__.py                         0      0      0      0   100%
+src\msees\shared\drawing\commands.py                        97     12     18      6    79%   80-87, 93->exit, 122, 141, 147, 156
+src\msees\shared\drawing\models.py                          33      0      0      0   100%
+src\msees\shared\drawing\routing.py                         10      0      6      1    94%   19->21
+src\msees\shared\drawing\schematic.py                       47      0      6      0   100%
+src\msees\shared\drawing\service.py                         63     11     18      2    77%   35, 112-119, 126-127
+src\msees\shared\drawing\symbol_service.py                  44      0      4      2    96%   122->124, 124->126
+src\msees\shared\drawing\symbols.py                         38      0      0      0   100%
+src\msees\shared\drawing\sync.py                            26      1      4      0    97%   62
+src\msees\shared\endpoints\__init__.py                       0      0      0      0   100%
+src\msees\shared\endpoints\models.py                        51      0      0      0   100%
+src\msees\shared\endpoints\service.py                       41      0      2      0   100%
+src\msees\shared\exchange\__init__.py                        0      0      0      0   100%
+src\msees\shared\exchange\dxf_import.py                     63     13     18      4    74%   34, 48-49, 53-70, 95-97, 99->102
+src\msees\shared\exchange\export_data.py                    72     12     18      0    80%   157-171, 176-177, 182-184
+src\msees\shared\exchange\formats.py                        22      5      8      0    83%   35-39
+src\msees\shared\exchange\import_pipeline.py                92     11     30      5    87%   41, 57-58, 60-61, 67, 102-103, 115->121, 142-144
+src\msees\shared\files\models.py                            21      0      0      0   100%
+src\msees\shared\files\service.py                           30      1      6      1    94%   59
+src\msees\shared\geometry\__init__.py                        0      0      0      0   100%
+src\msees\shared\library\__init__.py                         0      0      0      0   100%
+src\msees\shared\library\service.py                         20      1      2      1    91%   47
+src\msees\shared\project\__init__.py                         0      0      0      0   100%
+src\msees\shared\project\service.py                        141     24     26     10    78%   55-58, 79, 90-93, 107, 113, 121-122, 127, 131-132, 142-144, 156->exit, 173, 180, 186-187, 193
+src\msees\shared\reporting\__init__.py                       0      0      0      0   100%
+src\msees\shared\validation\__init__.py                      0      0      0      0   100%
+src\msees\shared\validation\engine.py                       51      0      6      0   100%
+src\msees\shared\wires\__init__.py                           0      0      0      0   100%
+src\msees\shared\wires\models.py                            42      0      0      0   100%
+src\msees\shared\wires\rules.py                             42      1     14      5    89%   43->45, 45->47, 47->49, 49->41, 78
+src\msees\shared\wires\service.py                           44      1      8      1    96%   89
+src\msees\shared\wires\units.py                              6      0      0      0   100%
+src\msees\ui1\__init__.py                                    0      0      0      0   100%
+src\msees\ui1\commands\__init__.py                           0      0      0      0   100%
+src\msees\ui1\commands\commands.py                         123     21     20      0    85%   49-53, 57, 61, 153-157, 161, 165, 174-178, 182, 186
+src\msees\ui1\constants.py                                  29      0      0      0   100%
+src\msees\ui1\domain\__init__.py                             0      0      0      0   100%
+src\msees\ui1\domain\files.py                               36      0      8      0   100%
+src\msees\ui1\domain\jig.py                                 71      5     22      3    91%   43, 70, 119-121
+src\msees\ui1\domain\label.py                                7      0      0      0   100%
+src\msees\ui1\domain\layout.py                              10      0      0      0   100%
+src\msees\ui1\domain\model.py                               73      5     12      3    91%   102, 141, 148, 166, 176
+src\msees\ui1\domain\validation.py                          30      0     16      1    98%   49->48
+src\msees\ui1\io\__init__.py                                 0      0      0      0   100%
+src\msees\ui1\io\bom_io.py                                  25      0      4      0   100%
+src\msees\ui1\io\db_io.py                                   69     31     10      0    48%   65, 75-104, 109-141
+src\msees\ui1\io\dxf_io.py                                 106     11     34      8    86%   45, 47->46, 51, 119, 152-153, 157-158, 162-163, 167-168
+src\msees\ui1\io\excel_io.py                                84      7     36     10    86%   45, 100, 105->102, 108, 117->139, 121, 125, 139->156, 143, 147
+src\msees\ui1\io\netlist_io.py                              36      1     12      2    94%   26, 31->exit
+src\msees\ui1\io\pdf_io.py                                  80      7     16      4    89%   34->33, 38-40, 75-76, 95, 121
+src\msees\ui1\io\project_io.py                              32      0      8      0   100%
+src\msees\ui1\scene\__init__.py                              0      0      0      0   100%
+src\msees\ui1\scene\colors.py                                4      0      0      0   100%
+src\msees\ui1\scene\geometry.py                             45      3     18      1    94%   41-42, 98
+src\msees\ui1\scene\layout.py                                2      0      0      0   100%
+src\msees\ui1\scene\routes.py                               23      1     10      1    94%   28
+src\msees\ui1\ui\__init__.py                                 0      0      0      0   100%
+src\msees\ui1\ui\canvas.py                                 242     64     86     24    67%   66-67, 77, 81-99, 110, 123-126, 136, 142->144, 148, 161->163, 165, 171->175, 177, 183->exit, 194, 197, 200, 210, 216->218, 218->220, 225->233, 231->233, 242, 247->256, 268, 277-279, 287-293, 297-301, 305-314, 320, 323, 334-336
+src\msees\ui1\ui\files_window.py                            90      7     10      0    91%   122-129
+src\msees\ui1\ui\find_replace_dialog.py                     24     19      4      0    18%   18-37, 41
+src\msees\ui1\ui\items.py                                  141     34     24      5    75%   65-71, 75-76, 114, 141-146, 152-155, 157-161, 178-179, 183-185, 213, 224-227, 231-234
+src\msees\ui1\ui\jig_dialog.py                             117      2     36      5    95%   128->130, 130->132, 141->139, 153, 171
+src\msees\ui1\ui\jig_window.py                             133     12     24      5    87%   96, 137, 158, 163, 172, 176, 181-182, 185, 188-190
+src\msees\ui1\ui\new_project_dialog.py                      86      0     12      2    98%   127->129, 129->131
+src\msees\ui1\ui\panels.py                                 205     35     38      4    77%   41-48, 118, 151-153, 156-158, 161-163, 181-186, 204, 206->exit, 246, 266-274
+src\msees\ui1\ui\window.py                                 857    162    234     57    76%   142->146, 159, 162, 164->166, 167->169, 170->172, 174, 176->178, 180, 182->184, 185->187, 188->190, 191->193, 195, 208->196, 212, 214->216, 218, 220->exit, 238->229, 252->255, 256->259, 349, 362->exit, 381, 383->385, 401->403, 411->exit, 416-432, 438, 443, 452-456, 462, 467, 478, 496, 566, 579, 582, 587-590, 594-597, 608, 617-620, 623->622, 631->exit, 632->631, 635, 660->670, 668->670, 673->678, 676->678, 685, 694, 706-707, 724-725, 776-777, 791, 804-807, 814, 833, 859->854, 865-866, 870-873, 908-909, 913, 932-935, 943-944, 948-951, 966-969, 977-978, 982-985, 998-1000, 1004-1011, 1018-1020, 1024-1034, 1038-1041, 1045-1049, 1053-1056, 1060-1061, 1073, 1085-1089, 1101->1104, 1108-1111, 1119-1120, 1124-1127, 1135-1136, 1140-1143, 1157-1158, 1175-1177, 1181-1183, 1234, 1303
+----------------------------------------------------------------------------------------------------
+TOTAL                                                     5541    629   1180    229    85%
+213 passed, 11 warnings in 28.54s

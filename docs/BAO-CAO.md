@@ -129,14 +129,14 @@ MS EES là nền tảng thiết kế điện desktop (Automotive harness trướ
 | M09.5 | DWG spike | NOT_STARTED (ADR-010 DEFERRED) |
 | M10–M18 | Automotive: ECU, power, network, harness, manufacturing | PASSED |
 | M19 | Machine adapters | NOT_STARTED (OD-006 open) |
-| M20–M23.3 | Industrial: schematic, PLC, cabinet 2D/3D, manufacturing | PASSED |
+| M20–M23.1, M23.3 | Industrial: schematic, PLC, cabinet 2D/3D, manufacturing | PASSED |
 | M23.2 | STEP/IGES | NOT_VERIFIED (OCC bị proxy chặn) |
 | M24 | Revision & integration | PASSED |
 | M25 | QA & release | PARTIAL (installer probe PASSED, GUI build chưa) |
 
 **Spike đã chạy:** SPK-001 (VTK+Qt PASSED), SPK-006 (packaging probe PASSED, exe 8MB), SPK-009 (schematic perf PASSED, 2000 symbol/952ms).
 
-**CR-001:** ACCEPTED — mở rộng phạm vi (Schematic Editor, JIG, File Registry, DXF/Excel import); sub-phase đã triển khai trong UI-1.
+**CR-001:** PROPOSED — chờ người dùng duyệt (chỉ thị 2026-12-20 22:08); mở rộng phạm vi (Schematic Editor, JIG, File Registry, DXF/Excel import); sub-phase đã triển khai trong UI-1.
 
 ---
 

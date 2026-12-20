@@ -24,7 +24,7 @@
 | P-04 | FEG-0 mục 2–6 | UNCONFIRMED (gate M00 đã duyệt 19:03, nhưng các mục này vẫn mở) | Người dùng vắng mặt | Người dùng xác nhận/đóng từng mục trước M01 (FEG-1) | `docs/status/feg0.md` |
 | P-05 | SPK-001 / SPK-005 / SPK-006 / SPK-007 / SPK-008 / SPK-009 | NOT_STARTED (prep only) | Cần môi trường thư viện 3D + dữ liệu mẫu | Lệnh rõ ràng + môi trường | `docs/spikes/` |
 | P-06 | OCC binding, VTK/PyVista trong `.venv` | CHỜ DUYỆT (OD-015) | Chưa cần cho các phase đã làm | Duyệt `requests.md` | PyQt6/pytest-qt/SQLAlchemy/Alembic/ezdxf/openpyxl/PyYAML/svgwrite/reportlab **đã cài** theo phase |
-| P-07 | Commit git đầu tiên | CHƯA LÀM | Chưa được yêu cầu | Người dùng yêu cầu commit | `.idea/` staged sẵn (KI-002) |
+| P-07 | Commit git đầu tiên | **DONE** — commit `5d7d082` + nhánh `night-2026-12-20` (2026-12-20 22:10) | — | — | Backup trước phiên đêm; `.idea/` vẫn staged (KI-002) |
 | P-08 | `main.py` xóa hay giữ | CHỜ QUYẾT ĐỊNH | File của người dùng | Người dùng quyết định | KI-003 |
 | P-09 | Environment Report duyệt (Exit Criteria M00) | **CLOSED** — người dùng phê duyệt gate M00 lúc 19:03 (UTC+7) | — | — | M00 vẫn `PARTIAL` do các mục NOT_VERIFIED còn lại (P-01, P-02, P-03) |
 | P-10 | Proxy chặn binary wheel từ PyPI | OPEN | Hạ tầng mạng công ty | Mirror nội bộ hoặc wheelhouse chuẩn hóa | RSK-021 (đề xuất); wheelhouse đã kiểm chứng (C-03); ezdxf phải cài từ sdist |
@@ -34,7 +34,7 @@
 | P-14 | DXF L3/L4 trên AutoCAD | **HOÃN THEO CHỈ THỊ** — AutoCAD chưa tải được | Môi trường AutoCAD mục tiêu | DXF L2 PASSED; ưu tiên topology kéo thả trước (D-043) |
 | P-17 | CAD export nâng cao (DXF L3/L4, DWG, STEP/IGES) | **HOÃN THEO CHỈ THỊ** — phát triển sau | AutoCAD + OCC mirror | Topology kéo thả đã hoàn thành thay thế |
 | P-15 | GUI installer + soak 8h | NOT_VERIFIED | SPK-006 probe PASSED; GUI build chưa thử | Build GUI full-stack + máy sạch | Exe probe 8MB chạy độc lập |
-| P-16 | CR-001 sub-phase (M08.S, M09.1.DXF, M15.JIG, M24.FILE) | **ĐÃ TRIỂN KHAI** | — | Duyệt đưa vào roadmap chính thức | `test_cr001_features.py` (12 test PASSED) |
+| P-16 | CR-001 sub-phase (M08.S, M09.1.DXF, M15.JIG, M24.FILE) | **ĐÃ TRIỂN KHAI** | — | Duyệt đưa vào roadmap chính thức | `test_cr001_features.py` (11 test PASSED — sửa từ "12" theo self-audit F-A) |
 
 ## 3. Ghi chú
 

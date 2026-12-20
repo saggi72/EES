@@ -5,7 +5,7 @@ Theo Phụ lục A4: cần dependency ngoài Plan → không cài, ghi vào đâ
 | ID | Dependency | Mục đích | Nguồn trong Plan | Phase cần | Trạng thái |
 |---|---|---|---|---|---|
 | REQ-DEP-001 | PyQt6 | Desktop UI (baseline) | Plan §5 BD-10, §10.5 | M01+ (khung UI) | **ĐÃ CÀI (M04)** — PyQt6 6.12.1 cho UI trial theo lệnh người dùng; log `m04-install-deps.log` |
-| REQ-DEP-002 | pytest-qt | Test UI | Plan §10.5 (PROPOSAL) | M06+ | CHỜ DUYỆT |
+| REQ-DEP-002 | pytest-qt | Test UI | Plan §10.5 (PROPOSAL) | M06+ | **ĐÃ CÀI (dev-only)** — pytest-qt 4.5.0, dùng trong `tests/ui1/` |
 | REQ-DEP-003 | pythonocc-core (hoặc binding OCC khác) | 3D geometry | Plan §5 BD-12; OD-015 OPEN | SPK-001 | CHỜ DUYỆT — OD-015 chưa đóng |
 | REQ-DEP-004 | VTK / PyVista | 3D visualization | Plan §5 BD-13 | SPK-001 | CHỜ DUYỆT |
 | REQ-DEP-005 | SQLAlchemy (+ Alembic) | Database | Plan §5 BD-14; Alembic PROPOSAL | M02 | **ĐÃ CÀI (M02)** — SQLAlchemy 2.1.10 + Alembic 1.20.1, log `m02-install-deps.log` |
