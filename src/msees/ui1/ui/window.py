@@ -160,6 +160,7 @@ class MainWindow(QMainWindow):
         tables.addTab(self._pin_table, "Bảng pin")
         tables.addTab(self._wire_table, "Bảng dây")
         tables.addTab(self._validation_panel, "Kiểm tra")
+        self._tables = tables
         self._history_list = QListWidget()
         history_dock = QDockWidget("Lịch sử thao tác", self)
         history_dock.setWidget(self._history_list)
@@ -281,6 +282,26 @@ class MainWindow(QMainWindow):
         validate_action = check_menu.addAction("Kiểm tra dữ liệu")
         if validate_action is not None:
             validate_action.triggered.connect(self.run_validation)
+        view_menu = bar.addMenu("Hiển thị")
+        if view_menu is not None:
+            self._panel_actions = {}
+            for label, widget in (
+                ("Bảng công cụ (trái)", self._palette),
+                ("Thuộc tính (phải)", self._properties),
+                ("Bảng dữ liệu (dưới)", self._tables),
+            ):
+                action = view_menu.addAction(label)
+                if action is not None:
+                    action.setCheckable(True)
+                    action.setChecked(True)
+                    action.toggled.connect(widget.setVisible)
+                    self._panel_actions[label] = action
+            history_action = view_menu.addAction("Lịch sử thao tác")
+            if history_action is not None:
+                history_action.setCheckable(True)
+                history_action.setChecked(False)
+                history_action.toggled.connect(self._history_dock.setVisible)
+                self._panel_actions["Lịch sử thao tác"] = history_action
         settings_menu = bar.addMenu("Cài đặt")
         if settings_menu is None:
             return
@@ -1063,22 +1084,31 @@ class MainWindow(QMainWindow):
         except OSError:
             return False
 
-    def show_help(self) -> None:
-        """Show the shortcut help dialog (F1)."""
-        QMessageBox.information(
-            self,
-            "Phím tắt — MS EES UI-1",
+    def shortcut_help_text(self) -> str:
+        """Return the shortcut list shown by F1 (kept in sync with the real actions)."""
+        return (
             "Space + kéo trái: pan\n"
             "Chuột trái kéo nền: pan\n"
             "Ctrl + kéo: chọn khung\n"
             "Lăn chuột: zoom\n"
             "Wire mode: click pin → click pin, hoặc kéo pin → pin\n"
+            "Ctrl+S: lưu dự án\n"
+            "Ctrl+O: mở dự án\n"
             "Ctrl+C / Ctrl+V: sao chép / dán\n"
             "Ctrl+D: nhân đôi\n"
             "Delete: xoá\n"
+            "Ctrl+Z / Ctrl+Y: undo / redo\n"
             "F5: kiểm tra dữ liệu\n"
             "F1: trợ giúp\n"
-            "Ctrl+Z / Ctrl+Y: undo / redo",
+            "Double-click CROSS_REF: nhảy sang sheet đích"
+        )
+
+    def show_help(self) -> None:
+        """Show the shortcut help dialog (F1)."""
+        QMessageBox.information(
+            self,
+            "Phím tắt — MS EES UI-1",
+            self.shortcut_help_text(),
         )
 
     # ---------------------------------------------------------- DXF / Excel
