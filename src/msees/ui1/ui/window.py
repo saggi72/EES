@@ -78,6 +78,7 @@ from msees.ui1.io.pdf_io import export_pdf
 from msees.ui1.io.project_io import load_project, save_project
 from msees.ui1.scene.geometry import find_free_position, node_size
 from msees.ui1.scene.layout import LayoutModel
+from msees.ui1.scene.layout_engine import compute_auto_layout
 from msees.ui1.scene.routes import route_points, wire_length
 from msees.ui1.ui.canvas import CanvasView
 from msees.ui1.ui.column_mapping_dialog import ColumnMappingDialog
@@ -121,6 +122,7 @@ class MainWindow(QMainWindow):
         self._registry = FileRegistry(self._project_name)
         self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
         self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
+        self._pinned_nodes: set[str] = set()
         self.setWindowTitle("MS EES — Trình soạn sơ đồ (UI-1)")
         self.resize(1100, 750)
         self.setStyleSheet(f"QWidget {{ background: {COLOR_PANEL}; }}")
@@ -206,6 +208,9 @@ class MainWindow(QMainWindow):
         auto_action = schematic_menu.addAction("Tự sắp xếp")
         if auto_action is not None:
             auto_action.triggered.connect(self.auto_layout)
+        pin_action = schematic_menu.addAction("Ghim/Bỏ ghim vị trí nút")
+        if pin_action is not None:
+            pin_action.triggered.connect(self.toggle_pin_selected)
         number_action = schematic_menu.addAction("Đánh số dây tự động")
         if number_action is not None:
             number_action.triggered.connect(self.auto_number_wires)
@@ -416,6 +421,7 @@ class MainWindow(QMainWindow):
             self._scene().removeItem(item)
         self.project.nodes.pop(node_id, None)
         self.layout_model.remove(node_id)
+        self._pinned_nodes.discard(node_id)
         self._refresh_tables()
 
     def insert_wire(self, wire: Wire) -> None:
@@ -871,19 +877,39 @@ class MainWindow(QMainWindow):
         self.undo_stack.push(AlignNodesCommand(self, moves))
 
     def auto_layout(self) -> None:
-        """Arrange every node in a 4-column grid (undoable)."""
-        node_ids = list(self.project.nodes)
-        if not node_ids:
+        """Arrange nodes deterministically (sources left, ECU middle, connectors below).
+
+        Pinned nodes keep their position; the whole arrangement is one undo step.
+        """
+        if not self.project.nodes:
             return
+        positions = compute_auto_layout(self.project, self.layout_model, self._pinned_nodes)
         moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
-        for index, nid in enumerate(node_ids):
-            col = index % 4
-            row = index // 4
-            new = (40.0 + col * 260.0, 40.0 + row * 200.0)
-            moves.append((nid, self.layout_model.get(nid), new))
+        for node_id, new in positions.items():
+            old = self.layout_model.get(node_id)
+            if old != new:
+                moves.append((node_id, old, new))
+        if not moves:
+            self._status("Tự sắp xếp: không có nút nào cần di chuyển")
+            return
         self.undo_stack.push(AlignNodesCommand(self, moves, "Tự sắp xếp"))
         self._canvas.fit()
-        self._status("Đã tự sắp xếp các nút")
+        self._status(f"Đã tự sắp xếp {len(moves)} nút ({len(self._pinned_nodes)} ghim giữ nguyên)")
+
+    def toggle_pin_selected(self) -> None:
+        """Pin/unpin the selected nodes so auto-layout keeps their position."""
+        node_ids = [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+        if not node_ids:
+            self._status("Chọn nút cần ghim vị trí")
+            return
+        for node_id in node_ids:
+            if node_id in self._pinned_nodes:
+                self._pinned_nodes.discard(node_id)
+            else:
+                self._pinned_nodes.add(node_id)
+        self._status(f"Đã ghim {len(self._pinned_nodes)} nút")
 
     def export_png_dialog(self) -> None:
         """Ask for a path and export the schematic as PNG."""
@@ -934,6 +960,7 @@ class MainWindow(QMainWindow):
             ("Nhân đôi", self.duplicate_selection),
             ("Xoá", self.delete_selection),
             (None, None),
+            ("Ghim vị trí / Bỏ ghim", self.toggle_pin_selected),
             ("Zoom chọn", self._canvas.zoom_to_selection),
             ("Kiểm tra", self.run_validation),
         ]
@@ -1385,6 +1412,7 @@ class MainWindow(QMainWindow):
         self._node_items.clear()
         self._wire_items.clear()
         self._pair_items.clear()
+        self._pinned_nodes.clear()
         self.project = Project()
         self.layout_model = LayoutModel()
         self.wire_bends = {}
