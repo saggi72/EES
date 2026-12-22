@@ -128,6 +128,7 @@ from msees.ui1.ui.panels import (
     row_for_id,
 )
 from msees.ui1.ui.theme import canvas_palette, qss_for
+from msees.ui1.ui.title_block_dialog import TitleBlockDialog
 from msees.ui1.ui.topology_view import TopologyView
 
 
@@ -360,6 +361,9 @@ class MainWindow(QMainWindow):
         layer_action = schematic_menu.addAction("Chuyển nút sang layer...")
         if layer_action is not None:
             layer_action.triggered.connect(self.open_layer_dialog)
+        title_action = schematic_menu.addAction("Thông tin khung tên...")
+        if title_action is not None:
+            title_action.triggered.connect(self.open_title_block_dialog)
         cross_action = schematic_menu.addAction("Đặt tham chiếu CROSS_REF...")
         if cross_action is not None:
             cross_action.triggered.connect(self.open_cross_ref_dialog)
@@ -1528,6 +1532,16 @@ class MainWindow(QMainWindow):
         )
         if ok and name.strip():
             self.assign_selected_to_layer(name.strip())
+
+    def open_title_block_dialog(self) -> None:
+        """Edit the active sheet's name and title-block fields."""
+        dialog = TitleBlockDialog(self.book.active(), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            dialog.apply()
+            self._rebuild_sheet_tabs()
+            self._update_title_block()
+            self._refresh_project_tree()
+            self._status("Đã cập nhật khung tên")
 
     def _apply_layer_states(self) -> None:
         """Apply visibility and effective lock (node lock or layer lock) to items."""

@@ -381,6 +381,10 @@ class TitleBlockItem(QGraphicsItem):
         self._lines = fields
         self.update()
 
+    def fields(self) -> list[tuple[str, str]]:
+        """Return the current (label, value) rows (tests)."""
+        return list(self._lines)
+
     def boundingRect(self) -> QRectF:
         """Return the title block rectangle."""
         return QRectF(0.0, 0.0, self._width, self._height)
