@@ -42,3 +42,27 @@
 9. **T9** Luật kiểm tra mới: trùng tên thiết bị, splice hở, ngắn mạch nguồn–mass, cavity trùng (P4.2)
 
 Quy tắc: mỗi task đạt = test mới (pytest-qt thao tác chuột/phím) + pytest/ruff/mypy/dependency sạch + coverage ≥85% + ảnh chụp tự xem + commit + dòng progress.md.
+
+## Kết quả cuối (00:56, 23/12/2026)
+
+| # | Yêu cầu | Trước | Sau | Task |
+|---|---|---|---|---|
+| P1.1 | Object snap + ký hiệu | THIẾU | **CÓ** (5 loại, marker riêng) | T2 |
+| P1.2 | Ortho | THIẾU | **CÓ** (F8/nút) | T1 |
+| P1.3 | Bật/tắt lưới | CÓ | **CÓ** (F7/nút, đồng bộ) | T1 |
+| P1.4 | Window/crossing theo hướng | MỘT PHẦN | **CÓ** (màu + nét khác nhau) | T3 |
+| P1.5 | Move/copy theo điểm gốc | THIẾU | **CÓ** (M/CO, toạ độ + click) | T1 |
+| P1.6 | Rotate/mirror/align/distribute | MỘT PHẦN | **CÓ** (RO/MI/AL/DI) | T1 |
+| P1.7 | Kéo tay dây + điểm uốn | MỘT PHẦN | **CÓ** (handle + kéo thân dây) | T4, T13 |
+| P1.8 | Command line alias/Enter/Esc/nhắc bước | THIẾU | **CÓ** (15 alias, lịch sử) | T1 |
+| P1.9 | Con trỏ chữ thập + toạ độ số | THIẾU | **CÓ** (crosshair, @dx,dy) | T1 |
+| P2.1 | Bố cục + command line + SNAP/GRID/ORTHO | MỘT PHẦN | **CÓ** | T1, T5, T14 |
+| P2.2 | Bộ icon SVG + license | THIẾU | **CÓ** (34 icon + MIT) | T5 |
+| P2.3 | Icon 10 loại nút + ký hiệu canvas | MỘT PHẦN | **CÓ** | T5 |
+| P2.4 | Tooltip + trạng thái hover/chọn/khoá/lỗi | THIẾU | **CÓ** (hover T16) | T5, T16 |
+| P2.5 | Theme sáng/tối + scaling + dock nhớ | THIẾU | **CÓ** | T6 |
+| P3.1 | Tab Schematic/Topology | THIẾU | **CÓ** (cùng dữ liệu) | T7, T18 |
+| P3.2 | Layer + khung A3/A4 + nhiều trang | MỘT PHẦN | **CÓ** | T8, T10 |
+| P3.3 | Điểm nối vs cắt nhau + nhãn không chồng | THIẾU | **CÓ** (feature-off đã kiểm) | T7 |
+| P4.1 | Panel lỗi + click nhảy | CÓ | **CÓ** (test xác nhận) | T9 |
+| P4.2 | 4 luật kiểm tra mới | THIẾU | **CÓ** (VAL-011, VAL-012; VAL-007/009 đã có) | T9 |
