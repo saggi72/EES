@@ -1218,22 +1218,27 @@ class MainWindow(QMainWindow):
         self.undo_stack.push(MoveNodeCommand(self, node_id, old, new))
 
     def _refresh_tables(self) -> None:
+        pin_to_wire: dict[tuple[str, str], Wire] = {}
+        for wire in self.project.wires.values():
+            pin_to_wire.setdefault(
+                (wire.endpoint_a.node_id, wire.endpoint_a.pin_id), wire
+            )
+            pin_to_wire.setdefault(
+                (wire.endpoint_b.node_id, wire.endpoint_b.pin_id), wire
+            )
         pin_rows: list[tuple[str, str, str, str, str, str, str, str]] = []
         for node in self.project.nodes.values():
             for pin in node.pins:
+                pin_wire = pin_to_wire.get((node.id, pin.id))
                 wire_label = ""
                 colour = ""
                 wire_type = ""
                 pin_length = ""
-                for wire in self.project.wires.values():
-                    if (
-                        wire.endpoint_a.node_id == node.id and wire.endpoint_a.pin_id == pin.id
-                    ) or (wire.endpoint_b.node_id == node.id and wire.endpoint_b.pin_id == pin.id):
-                        wire_label = format_wire_label(wire, self.label_template)
-                        colour = wire.color
-                        wire_type = wire.wire_type
-                        pin_length = f"{self._wire_length(wire):.1f}"
-                        break
+                if pin_wire is not None:
+                    wire_label = format_wire_label(pin_wire, self.label_template)
+                    colour = pin_wire.color
+                    wire_type = pin_wire.wire_type
+                    pin_length = f"{self._wire_length(pin_wire):.1f}"
                 pin_rows.append(
                     (
                         node.id,

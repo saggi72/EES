@@ -228,30 +228,42 @@ def fill_pin_table(
     table: PinTable, rows: list[tuple[str, str, str, str, str, str, str, str]]
 ) -> None:
     """Fill the pin table with (node_id, name, code, signal, wire, colour, type, length)."""
-    table.setRowCount(len(rows))
-    for index, row in enumerate(rows):
-        node_id, node_name, pin_code, signal, wire_label, colour, wire_type, length = row
-        first = QTableWidgetItem(node_name)
-        first.setData(Qt.ItemDataRole.UserRole, node_id)
-        table.setItem(index, 0, first)
-        table.setItem(index, 1, QTableWidgetItem(pin_code))
-        table.setItem(index, 2, QTableWidgetItem(signal))
-        table.setItem(index, 3, QTableWidgetItem(wire_label))
-        table.setItem(index, 4, QTableWidgetItem(colour))
-        table.setItem(index, 5, QTableWidgetItem(wire_type))
-        table.setItem(index, 6, QTableWidgetItem(length))
+    table.setUpdatesEnabled(False)
+    table.blockSignals(True)
+    try:
+        table.setRowCount(len(rows))
+        for index, row in enumerate(rows):
+            node_id, node_name, pin_code, signal, wire_label, colour, wire_type, length = row
+            first = QTableWidgetItem(node_name)
+            first.setData(Qt.ItemDataRole.UserRole, node_id)
+            table.setItem(index, 0, first)
+            table.setItem(index, 1, QTableWidgetItem(pin_code))
+            table.setItem(index, 2, QTableWidgetItem(signal))
+            table.setItem(index, 3, QTableWidgetItem(wire_label))
+            table.setItem(index, 4, QTableWidgetItem(colour))
+            table.setItem(index, 5, QTableWidgetItem(wire_type))
+            table.setItem(index, 6, QTableWidgetItem(length))
+    finally:
+        table.blockSignals(False)
+        table.setUpdatesEnabled(True)
 
 
 def fill_wire_table(table: WireTable, rows: list[tuple[str, str, str, str, str]]) -> None:
     """Fill the wire table with (wire_id, label, from, to, length) rows."""
-    table.setRowCount(len(rows))
-    for index, (wire_id, label, from_text, to_text, length) in enumerate(rows):
-        first = QTableWidgetItem(label)
-        first.setData(Qt.ItemDataRole.UserRole, wire_id)
-        table.setItem(index, 0, first)
-        table.setItem(index, 1, QTableWidgetItem(from_text))
-        table.setItem(index, 2, QTableWidgetItem(to_text))
-        table.setItem(index, 3, QTableWidgetItem(length))
+    table.setUpdatesEnabled(False)
+    table.blockSignals(True)
+    try:
+        table.setRowCount(len(rows))
+        for index, (wire_id, label, from_text, to_text, length) in enumerate(rows):
+            first = QTableWidgetItem(label)
+            first.setData(Qt.ItemDataRole.UserRole, wire_id)
+            table.setItem(index, 0, first)
+            table.setItem(index, 1, QTableWidgetItem(from_text))
+            table.setItem(index, 2, QTableWidgetItem(to_text))
+            table.setItem(index, 3, QTableWidgetItem(length))
+    finally:
+        table.blockSignals(False)
+        table.setUpdatesEnabled(True)
 
 
 def row_for_id(table: QTableWidget, object_id: str) -> int:
