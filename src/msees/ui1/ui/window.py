@@ -49,7 +49,7 @@ from msees.ui1.commands.commands import (
     SetWireBendCommand,
 )
 from msees.ui1.constants import COLOR_BG, COLOR_PANEL
-from msees.ui1.domain.book import ProjectBook, Sheet
+from msees.ui1.domain.book import PAGE_SIZES, ProjectBook, Sheet
 from msees.ui1.domain.files import (
     ROLE_EXPORT,
     ROLE_IMPORT,
@@ -101,7 +101,14 @@ from msees.ui1.ui.cross_ref_dialog import CrossRefDialog
 from msees.ui1.ui.files_window import FilesWindow
 from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
 from msees.ui1.ui.icons import icon
-from msees.ui1.ui.items import NodeItem, PairItem, PinItem, TitleBlockItem, WireItem
+from msees.ui1.ui.items import (
+    NodeItem,
+    PairItem,
+    PinItem,
+    SheetFrameItem,
+    TitleBlockItem,
+    WireItem,
+)
 from msees.ui1.ui.jig_dialog import JigDialog
 from msees.ui1.ui.jig_window import JigWindow
 from msees.ui1.ui.label_format_dialog import LabelFormatDialog
@@ -167,6 +174,9 @@ class MainWindow(QMainWindow):
         self._canvas = CanvasView(self)
         self._canvas.node_dropped.connect(self.on_drop)
         self._canvas.coords_changed.connect(self._on_coords)
+        self._sheet_frame = SheetFrameItem()
+        self._sheet_frame.setPos(0.0, 0.0)
+        self._scene().addItem(self._sheet_frame)
         self._title_block_item = TitleBlockItem()
         self._title_block_item.setPos(40.0, 980.0)
         self._scene().addItem(self._title_block_item)
@@ -310,6 +320,12 @@ class MainWindow(QMainWindow):
         sheet_action = schematic_menu.addAction("Thêm sheet")
         if sheet_action is not None:
             sheet_action.triggered.connect(self.add_sheet)
+        page_a3_action = schematic_menu.addAction("Khổ giấy A3")
+        if page_a3_action is not None:
+            page_a3_action.triggered.connect(lambda: self.set_page_size("A3"))
+        page_a4_action = schematic_menu.addAction("Khổ giấy A4")
+        if page_a4_action is not None:
+            page_a4_action.triggered.connect(lambda: self.set_page_size("A4"))
         cross_action = schematic_menu.addAction("Đặt tham chiếu CROSS_REF...")
         if cross_action is not None:
             cross_action.triggered.connect(self.open_cross_ref_dialog)
@@ -2176,7 +2192,7 @@ class MainWindow(QMainWindow):
         self._status(f"Đã thêm {sheet.name}")
 
     def _update_title_block(self) -> None:
-        """Refresh the title block item from the active sheet and place it below the content."""
+        """Refresh the sheet frame + title block from the active sheet."""
         sheet = self.book.active()
         title_block = sheet.title_block
         self._title_block_item.set_fields(
@@ -2190,12 +2206,31 @@ class MainWindow(QMainWindow):
                 ("Người vẽ", title_block.author or "TBD"),
             ]
         )
-        max_bottom = 0.0
-        for node in self.project.nodes.values():
-            x, y = self.layout_model.get(node.id)
-            _width, height = node_size(node)
-            max_bottom = max(max_bottom, y + height)
-        self._title_block_item.setPos(40.0, max_bottom + 80.0)
+        width, height = sheet.page_dimensions()
+        self._sheet_frame.set_page(width, height)
+        # title block sits inside the frame, bottom-right corner; it shrinks
+        # to fit smaller sheets (A4) while keeping its row layout
+        block_width = min(self._title_block_item.WIDTH, width - 28.0)
+        block_height = min(self._title_block_item.HEIGHT, height / 2)
+        self._title_block_item.set_size(block_width, block_height)
+        self._title_block_item.setPos(
+            width - block_width - 14.0,
+            height - block_height - 14.0,
+        )
+
+    def set_page_size(self, page_size: str) -> None:
+        """Change the active sheet's drawing size (A3/A4) and redraw the frame."""
+        if page_size not in PAGE_SIZES:
+            self._status(f"Khổ giấy không hợp lệ: {page_size}")
+            return
+        self.book.active().page_size = page_size
+        self._update_title_block()
+        self._canvas.fit()
+        self._status(f"Khổ giấy: {page_size}")
+
+    def page_size(self) -> str:
+        """Return the active sheet's page size (tests)."""
+        return self.book.active().page_size
 
     def _on_node_double_clicked(self, node_id: str) -> None:
         """Jump to the target sheet/node of a CROSS_REF (F-F)."""
@@ -2301,6 +2336,9 @@ class MainWindow(QMainWindow):
         self.project = Project()
         self.layout_model = LayoutModel()
         self.wire_bends = {}
+        self._sheet_frame = SheetFrameItem()
+        self._sheet_frame.setPos(0.0, 0.0)
+        self._scene().addItem(self._sheet_frame)
         self._title_block_item = TitleBlockItem()
         self._title_block_item.setPos(40.0, 980.0)
         self._scene().addItem(self._title_block_item)

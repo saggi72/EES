@@ -24,6 +24,13 @@ class TitleBlock:
     date: str = ""
 
 
+#: Drawing sheet sizes in millimetres (landscape width x height).
+PAGE_SIZES: dict[str, tuple[float, float]] = {
+    "A3": (420.0, 297.0),
+    "A4": (297.0, 210.0),
+}
+
+
 @dataclass
 class Sheet:
     """One schematic sheet: engineering model + layout + title block."""
@@ -34,6 +41,11 @@ class Sheet:
     layout: LayoutModel = field(default_factory=LayoutModel)
     wire_bends: dict[str, float] = field(default_factory=dict)
     title_block: TitleBlock = field(default_factory=TitleBlock)
+    page_size: str = "A3"
+
+    def page_dimensions(self) -> tuple[float, float]:
+        """Return the (width, height) of the sheet frame in millimetres."""
+        return PAGE_SIZES.get(self.page_size, PAGE_SIZES["A3"])
 
 
 class ProjectBook:

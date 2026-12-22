@@ -176,6 +176,7 @@ def book_to_dict(book: ProjectBook) -> dict[str, Any]:
             {
                 "id": sheet.id,
                 "name": sheet.name,
+                "page_size": sheet.page_size,
                 "title_block": _title_block_to_dict(sheet.title_block),
                 "engineering": _engineering_to_dict(sheet.project),
                 "layout": _layout_to_dict(sheet.layout, sheet.wire_bends),
@@ -213,6 +214,7 @@ def dict_to_book(data: dict[str, Any]) -> ProjectBook:
             layout=layout,
             wire_bends=wire_bends,
             title_block=_title_block_from_dict(sheet_data.get("title_block", {})),
+            page_size=str(sheet_data.get("page_size", "A3")),
         )
         book.sheets.append(sheet)
     book.active_index = min(int(data.get("active_sheet", 0)), len(book.sheets) - 1)

@@ -32,6 +32,7 @@ from msees.ui1.constants import (
     COLOR_SELECTED,
     COLOR_TEXT,
     COLOR_WIRE,
+    COLOR_ZONE_TEXT,
     LABEL_FONT_MM,
     NODE_FONT_MM,
     NODE_HEADER_H,
@@ -255,6 +256,78 @@ class NodeItem(QGraphicsItem):
             self._on_double_clicked(self.node_id)
 
 
+class SheetFrameItem(QGraphicsItem):
+    """The drawing frame (A3/A4) with zone letters/numbers and a margin border."""
+
+    MARGIN = 10.0
+    ZONE_MM = 50.0
+
+    def __init__(self, width: float = 420.0, height: float = 297.0) -> None:
+        super().__init__()
+        self._width = width
+        self._height = height
+        self.setZValue(-1)
+
+    def set_page(self, width: float, height: float) -> None:
+        """Resize the frame to a new page size and repaint."""
+        self.prepareGeometryChange()
+        self._width = width
+        self._height = height
+        self.update()
+
+    def page_size(self) -> tuple[float, float]:
+        """Return the current (width, height) in millimetres."""
+        return self._width, self._height
+
+    def boundingRect(self) -> QRectF:
+        """Return the frame rectangle."""
+        return QRectF(0.0, 0.0, self._width, self._height)
+
+    def paint(self, painter: QPainter | None, option: Any, widget: Any = None) -> None:
+        """Draw the outer frame, the inner margin border and the zone markers."""
+        if painter is None:
+            return
+        painter.setPen(QPen(QColor(COLOR_NODE_BORDER), 0.8))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(QRectF(0.0, 0.0, self._width, self._height))
+        painter.setPen(QPen(QColor(COLOR_NODE_BORDER), 0.4))
+        margin = self.MARGIN
+        painter.drawRect(
+            QRectF(margin, margin, self._width - 2 * margin, self._height - 2 * margin)
+        )
+        font = QFont("Segoe UI")
+        font.setPixelSize(8)
+        painter.setFont(font)
+        painter.setPen(QPen(QColor(COLOR_ZONE_TEXT)))
+        columns = max(int((self._width - 2 * margin) // self.ZONE_MM), 1)
+        for index in range(columns):
+            x = margin + index * self.ZONE_MM + self.ZONE_MM / 2
+            label = chr(ord("A") + index % 26)
+            painter.drawText(
+                QRectF(x - 10.0, 0.0, 20.0, margin),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+            painter.drawText(
+                QRectF(x - 10.0, self._height - margin, 20.0, margin),
+                Qt.AlignmentFlag.AlignCenter,
+                label,
+            )
+        rows = max(int((self._height - 2 * margin) // self.ZONE_MM), 1)
+        for index in range(rows):
+            y = margin + index * self.ZONE_MM + self.ZONE_MM / 2
+            painter.drawText(
+                QRectF(0.0, y - 6.0, margin, 12.0),
+                Qt.AlignmentFlag.AlignCenter,
+                str(index + 1),
+            )
+            painter.drawText(
+                QRectF(self._width - margin, y - 6.0, margin, 12.0),
+                Qt.AlignmentFlag.AlignCenter,
+                str(index + 1),
+            )
+
+
 class TitleBlockItem(QGraphicsItem):
     """The sheet title block drawn at the bottom of the drawing (F-F)."""
 
@@ -264,7 +337,16 @@ class TitleBlockItem(QGraphicsItem):
     def __init__(self) -> None:
         super().__init__()
         self._lines: list[tuple[str, str]] = []
+        self._width = self.WIDTH
+        self._height = self.HEIGHT
         self.setZValue(3)
+
+    def set_size(self, width: float, height: float) -> None:
+        """Resize the block (it shrinks to fit smaller sheets like A4)."""
+        self.prepareGeometryChange()
+        self._width = width
+        self._height = height
+        self.update()
 
     def set_fields(self, fields: list[tuple[str, str]]) -> None:
         """Set the (label, value) rows and repaint."""
@@ -273,7 +355,7 @@ class TitleBlockItem(QGraphicsItem):
 
     def boundingRect(self) -> QRectF:
         """Return the title block rectangle."""
-        return QRectF(0.0, 0.0, self.WIDTH, self.HEIGHT)
+        return QRectF(0.0, 0.0, self._width, self._height)
 
     def paint(self, painter: QPainter | None, option: Any, widget: Any = None) -> None:
         """Draw the frame, the label/value rows and the zone note."""
@@ -281,22 +363,22 @@ class TitleBlockItem(QGraphicsItem):
             return
         painter.setPen(QPen(QColor(COLOR_NODE_BORDER), 0.6))
         painter.setBrush(QBrush(QColor("#ffffff")))
-        painter.drawRect(QRectF(0.0, 0.0, self.WIDTH, self.HEIGHT))
+        painter.drawRect(QRectF(0.0, 0.0, self._width, self._height))
         font = QFont("Segoe UI")
         font.setPixelSize(9)
         painter.setFont(font)
         painter.setPen(QPen(QColor(COLOR_TEXT)))
-        row_h = self.HEIGHT / max(len(self._lines), 1)
+        row_h = self._height / max(len(self._lines), 1)
         for index, (label, value) in enumerate(self._lines):
             y = index * row_h
-            painter.drawLine(QPointF(0.0, y), QPointF(self.WIDTH, y))
+            painter.drawLine(QPointF(0.0, y), QPointF(self._width, y))
             painter.drawText(
                 QRectF(6.0, y, 120.0, row_h),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 label,
             )
             painter.drawText(
-                QRectF(130.0, y, self.WIDTH - 136.0, row_h),
+                QRectF(130.0, y, self._width - 136.0, row_h),
                 Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 value,
             )
