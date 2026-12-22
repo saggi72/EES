@@ -134,3 +134,4 @@
 | 2026-12-23 01:30 | Đêm 2 T19: test phím tắt thật — Ctrl+Z/Y, Ctrl+C/V, Ctrl+D, Delete, F3/F7/F8; 7 test mới (455 tổng), coverage 87% | PASSED | `tests/ui1/test_keyboard_shortcuts.py` |
 | 2026-12-23 01:40 | Đêm 2 T20: sửa lỗi undo — xoá nút có connector pair giờ phục hồi pair khi Undo (DeleteSelectionCommand mang theo pairs); 3 test hồi quy (458 tổng), coverage 87% | PASSED | `tests/ui1/test_delete_pair_undo.py` |
 | 2026-12-23 01:50 | Đêm 2 T20b: undo xoá dây phục hồi cả điểm uốn; 1 test hồi quy thêm (459 tổng), coverage 88% | PASSED | `tests/ui1/test_delete_pair_undo.py` |
+| 2026-12-23 02:00 | Đêm 2 T21: mở/lưu file lỗi (thiếu file, JSON hỏng, version lạ, đường dẫn lưu sai) báo trên status bar thay vì crash; 5 test mới (464 tổng), coverage 88% | PASSED | `tests/ui1/test_file_robustness.py` |
