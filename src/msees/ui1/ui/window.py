@@ -1452,7 +1452,12 @@ class MainWindow(QMainWindow):
                 if wire.id not in seen:
                     wires.append(wire)
                     seen.add(wire.id)
-        self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires))
+        pairs = [
+            pair
+            for pair in self.project.connector_pairs.values()
+            if pair.node_a_id in node_ids or pair.node_b_id in node_ids
+        ]
+        self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires, pairs))
         self._status("Đã xoá đối tượng")
 
     def set_node_locked(self, node_id: str, locked: bool) -> None:

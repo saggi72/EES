@@ -103,23 +103,27 @@ class DeleteSelectionCommand(QUndoCommand):
         window: MainWindow,
         nodes: list[tuple[Node, float, float]],
         wires: list[Wire],
+        pairs: list[ConnectorPair] | None = None,
     ) -> None:
         super().__init__("Xoá đối tượng")
         self._window = window
         self._nodes = nodes
         self._wires = wires
+        self._pairs = pairs or []
 
     def redo(self) -> None:
-        """Remove wires first, then nodes."""
+        """Remove wires first, then nodes (their pairs go with them)."""
         for wire in self._wires:
             self._window.remove_wire(wire.id)
         for node, _, _ in self._nodes:
             self._window.remove_node(node.id)
 
     def undo(self) -> None:
-        """Re-insert nodes first, then wires."""
+        """Re-insert nodes first, then their pairs, then wires."""
         for node, x, y in self._nodes:
             self._window.insert_node(node, x, y)
+        for pair in self._pairs:
+            self._window.insert_connector_pair(pair)
         for wire in self._wires:
             self._window.insert_wire(wire)
 
