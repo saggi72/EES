@@ -12,7 +12,16 @@ from pathlib import Path
 from typing import Any
 
 from msees.ui1.domain.book import ProjectBook, Sheet, TitleBlock
-from msees.ui1.domain.model import ConnectorPair, Endpoint, Node, Pin, PinLink, Project, Wire
+from msees.ui1.domain.model import (
+    ConnectorPair,
+    Endpoint,
+    Layer,
+    Node,
+    Pin,
+    PinLink,
+    Project,
+    Wire,
+)
 from msees.ui1.scene.layout import LayoutModel
 
 FORMAT_VERSION = 3
@@ -37,6 +46,8 @@ def _node_to_dict(node: Node) -> dict[str, Any]:
         data["target_node_id"] = node.target_node_id
     if node.locked:
         data["locked"] = True
+    if node.layer != "Schematic":
+        data["layer"] = node.layer
     return data
 
 
@@ -53,6 +64,7 @@ def _node_from_dict(node_data: dict[str, Any]) -> Node:
         target_sheet_id=node_data.get("target_sheet_id", ""),
         target_node_id=node_data.get("target_node_id", ""),
         locked=bool(node_data.get("locked", False)),
+        layer=str(node_data.get("layer", "Schematic")),
     )
 
 
@@ -90,6 +102,10 @@ def _engineering_to_dict(project: Project) -> dict[str, Any]:
                 ],
             }
             for pair in project.connector_pairs.values()
+        ],
+        "layers": [
+            {"name": layer.name, "visible": layer.visible, "locked": layer.locked}
+            for layer in project.layers.values()
         ],
     }
 
@@ -129,6 +145,13 @@ def _engineering_from_dict(data: dict[str, Any]) -> Project:
             ],
         )
         project.connector_pairs[pair.id] = pair
+    for layer_data in data.get("layers", []):
+        name = str(layer_data.get("name", "Schematic"))
+        project.layers[name] = Layer(
+            name=name,
+            visible=bool(layer_data.get("visible", True)),
+            locked=bool(layer_data.get("locked", False)),
+        )
     return project
 
 

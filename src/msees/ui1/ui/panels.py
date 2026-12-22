@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QDoubleSpinBox,
     QFormLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -257,6 +258,71 @@ def row_for_id(table: QTableWidget, object_id: str) -> int:
         if item is not None and item.data(Qt.ItemDataRole.UserRole) == object_id:
             return row
     return -1
+
+
+class LayersPanel(QTableWidget):
+    """Layer manager: show/hide and lock each drawing layer (P3)."""
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__(0, 3, window)
+        self._window = window
+        self.setHorizontalHeaderLabels(["Layer", "Hiện", "Khoá"])
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        header = self.horizontalHeader()
+        if header is not None:
+            header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+            header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.itemChanged.connect(self._on_item_changed)
+        self._loading = False
+
+    def refresh(self, layers: list[Any]) -> None:
+        """Fill the table from Layer objects (name, visible, locked)."""
+        self._loading = True
+        self.setRowCount(len(layers))
+        for row, layer in enumerate(layers):
+            name_item = QTableWidgetItem(layer.name)
+            name_item.setData(Qt.ItemDataRole.UserRole, layer.name)
+            self.setItem(row, 0, name_item)
+            visible_item = QTableWidgetItem()
+            visible_item.setFlags(
+                Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
+            )
+            visible_item.setCheckState(
+                Qt.CheckState.Checked if layer.visible else Qt.CheckState.Unchecked
+            )
+            self.setItem(row, 1, visible_item)
+            locked_item = QTableWidgetItem()
+            locked_item.setFlags(
+                Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
+            )
+            locked_item.setCheckState(
+                Qt.CheckState.Checked if layer.locked else Qt.CheckState.Unchecked
+            )
+            self.setItem(row, 2, locked_item)
+        self._loading = False
+
+    def _on_item_changed(self, item: QTableWidgetItem) -> None:
+        if self._loading:
+            return
+        name_item = self.item(item.row(), 0)
+        if name_item is None:
+            return
+        layer_name = str(name_item.data(Qt.ItemDataRole.UserRole))
+        if item.column() == 1:
+            self._window.set_layer_visible(
+                layer_name,
+                item.checkState() == Qt.CheckState.Checked,
+                refresh_panel=False,
+            )
+        elif item.column() == 2:
+            self._window.set_layer_locked(
+                layer_name,
+                item.checkState() == Qt.CheckState.Checked,
+                refresh_panel=False,
+            )
 
 
 def unused(_: Any) -> None:

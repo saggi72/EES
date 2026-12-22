@@ -68,6 +68,16 @@ class Node:
     target_sheet_id: str = ""
     target_node_id: str = ""
     locked: bool = False
+    layer: str = "Schematic"
+
+
+@dataclass
+class Layer:
+    """A drawing layer: nodes on a hidden layer are not drawn, locked ones cannot move."""
+
+    name: str
+    visible: bool = True
+    locked: bool = False
 
 
 @dataclass(frozen=True)
@@ -122,6 +132,19 @@ class Project:
         self.nodes: dict[str, Node] = {}
         self.wires: dict[str, Wire] = {}
         self.connector_pairs: dict[str, ConnectorPair] = {}
+        self.layers: dict[str, Layer] = {"Schematic": Layer("Schematic")}
+
+    def layer(self, name: str) -> Layer:
+        """Return the layer *name*, creating it on first use."""
+        layer = self.layers.get(name)
+        if layer is None:
+            layer = Layer(name)
+            self.layers[name] = layer
+        return layer
+
+    def nodes_on_layer(self, name: str) -> list[Node]:
+        """Return every node assigned to layer *name*."""
+        return [node for node in self.nodes.values() if node.layer == name]
 
     def add_node(
         self,

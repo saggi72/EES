@@ -106,6 +106,7 @@ class NodeItem(QGraphicsItem):
         self._on_double_clicked = on_double_clicked
         self._press_pos = QPointF(0.0, 0.0)
         self._error = False
+        self._locked = node.locked
         self._palette: CanvasPalette = LIGHT_CANVAS
         self.pins: list[PinItem] = []
         for index, pin in enumerate(node.pins):
@@ -119,8 +120,12 @@ class NodeItem(QGraphicsItem):
         self.setZValue(1)
 
     def set_locked(self, locked: bool) -> None:
-        """Lock/unlock the node: locked nodes cannot be moved."""
-        self._node.locked = locked
+        """Lock/unlock the item visually: locked nodes cannot be moved.
+
+        This only affects the item (movable flag + padlock); the model flag is
+        set by the window so a layer lock never overwrites ``node.locked``.
+        """
+        self._locked = locked
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not locked)
         self.update()
 
@@ -139,8 +144,8 @@ class NodeItem(QGraphicsItem):
         return self._error
 
     def is_locked(self) -> bool:
-        """Return True when the node is locked."""
-        return self._node.locked
+        """Return True when the item is locked (node lock or layer lock)."""
+        return self._locked
 
     def boundingRect(self) -> QRectF:
         """Return the item bounds including pin dots."""
@@ -157,7 +162,7 @@ class NodeItem(QGraphicsItem):
         elif selected:
             border = QColor(COLOR_SELECTED)
             width = 0.5
-        elif self._node.locked:
+        elif self._locked:
             border = QColor(COLOR_LOCKED)
             width = 0.5
         else:
@@ -208,7 +213,7 @@ class NodeItem(QGraphicsItem):
             painter.drawLine(QPointF(cx - 7, 3.0), QPointF(cx + 7, 3.0))
             painter.drawLine(QPointF(cx - 4, 5.5), QPointF(cx + 4, 5.5))
             painter.drawLine(QPointF(cx - 1.5, 8.0), QPointF(cx + 1.5, 8.0))
-        if self._node.locked:
+        if self._locked:
             self._draw_lock_badge(painter)
 
     def _draw_lock_badge(self, painter: QPainter) -> None:

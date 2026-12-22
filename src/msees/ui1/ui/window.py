@@ -45,6 +45,7 @@ from msees.ui1.commands.commands import (
     EditWireFieldCommand,
     MoveNodeCommand,
     PasteCommand,
+    SetNodeLayerCommand,
     SetNodeLockedCommand,
     SetWireBendCommand,
 )
@@ -114,6 +115,7 @@ from msees.ui1.ui.jig_window import JigWindow
 from msees.ui1.ui.label_format_dialog import LabelFormatDialog
 from msees.ui1.ui.new_project_dialog import NewProjectDialog
 from msees.ui1.ui.panels import (
+    LayersPanel,
     PaletteWidget,
     PinTable,
     PropertiesPanel,
@@ -197,6 +199,14 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, history_dock)
         history_dock.hide()
         self._history_dock = history_dock
+        self._layers_panel = LayersPanel(self)
+        self._layers_panel.setMinimumWidth(230)
+        layers_dock = QDockWidget("Layer", self)
+        layers_dock.setWidget(self._layers_panel)
+        layers_dock.setMinimumWidth(250)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, layers_dock)
+        self.resizeDocks([layers_dock], [260], Qt.Orientation.Horizontal)
+        self._layers_dock = layers_dock
         self.undo_stack.indexChanged.connect(self._refresh_history)
         self._sheet_tabs = QTabBar()
         self._sheet_tabs.setExpanding(False)
@@ -264,6 +274,7 @@ class MainWindow(QMainWindow):
         )
         self._scene().selectionChanged.connect(self._on_selection_changed)
         self._refresh_tables()
+        self._refresh_layers_panel()
         saved_theme = self._settings.value("theme", "light")
         self.apply_theme(str(saved_theme))
         self.restore_layout()
@@ -326,6 +337,9 @@ class MainWindow(QMainWindow):
         page_a4_action = schematic_menu.addAction("Khổ giấy A4")
         if page_a4_action is not None:
             page_a4_action.triggered.connect(lambda: self.set_page_size("A4"))
+        layer_action = schematic_menu.addAction("Chuyển nút sang layer...")
+        if layer_action is not None:
+            layer_action.triggered.connect(self.open_layer_dialog)
         cross_action = schematic_menu.addAction("Đặt tham chiếu CROSS_REF...")
         if cross_action is not None:
             cross_action.triggered.connect(self.open_cross_ref_dialog)
@@ -726,12 +740,18 @@ class MainWindow(QMainWindow):
         ]
 
     def _movable_node_ids(self) -> list[str]:
-        """Return the selected node ids that are not locked (move/rotate/mirror)."""
-        return [
-            item.node_id
-            for item in self._scene().selectedItems()
-            if isinstance(item, NodeItem) and not item.is_locked()
-        ]
+        """Return the selected node ids that are not locked (node or layer lock)."""
+        movable: list[str] = []
+        for item in self._scene().selectedItems():
+            if not isinstance(item, NodeItem):
+                continue
+            node = self.project.nodes.get(item.node_id)
+            if node is None:
+                continue
+            if node.locked or self.project.layer(node.layer).locked:
+                continue
+            movable.append(item.node_id)
+        return movable
 
     def _command_move(self, base: tuple[float, float], dest: tuple[float, float]) -> None:
         """Move the selected nodes by the base->dest vector (undoable)."""
@@ -1410,6 +1430,90 @@ class MainWindow(QMainWindow):
         item = self._node_items.get(node_id)
         if item is not None:
             item.set_locked(locked)
+
+    # ---------------------------------------------------------------- layers
+    def set_node_layer(self, node_id: str, layer_name: str) -> None:
+        """Move a node to *layer_name* (undoable caller) and re-apply layer states."""
+        node = self.project.nodes.get(node_id)
+        if node is None:
+            return
+        node.layer = layer_name
+        self.project.layer(layer_name)
+        self._apply_layer_states()
+        self._refresh_layers_panel()
+
+    def assign_selected_to_layer(self, layer_name: str) -> None:
+        """Move every selected node to *layer_name* (one undoable macro)."""
+        items = [item for item in self._scene().selectedItems() if isinstance(item, NodeItem)]
+        if not items:
+            self._status("Chọn nút trước khi đổi layer")
+            return
+        self.project.layer(layer_name)
+        self.undo_stack.beginMacro(f"Đổi layer sang {layer_name}")
+        for item in items:
+            node = self.project.nodes.get(item.node_id)
+            if node is not None and node.layer != layer_name:
+                self.undo_stack.push(
+                    SetNodeLayerCommand(self, item.node_id, node.layer, layer_name)
+                )
+        self.undo_stack.endMacro()
+        self._status(f"Đã chuyển {len(items)} nút sang layer {layer_name}")
+
+    def set_layer_visible(self, layer_name: str, visible: bool, refresh_panel: bool = True) -> None:
+        """Show/hide every node (and its wires) on *layer_name*."""
+        self.project.layer(layer_name).visible = visible
+        self._apply_layer_states()
+        if refresh_panel:
+            self._refresh_layers_panel()
+        self._status(f"Layer {layer_name}: {'hiện' if visible else 'ẩn'}")
+
+    def set_layer_locked(self, layer_name: str, locked: bool, refresh_panel: bool = True) -> None:
+        """Lock/unlock every node on *layer_name* (no move, no delete)."""
+        self.project.layer(layer_name).locked = locked
+        self._apply_layer_states()
+        if refresh_panel:
+            self._refresh_layers_panel()
+        self._status(f"Layer {layer_name}: {'khoá' if locked else 'mở khoá'}")
+
+    def layer_locked(self, layer_name: str) -> bool:
+        """Return True when *layer_name* is locked (tests)."""
+        return self.project.layer(layer_name).locked
+
+    def open_layer_dialog(self) -> None:
+        """Ask for a layer name and move the selected nodes there."""
+        from PyQt6.QtWidgets import QInputDialog
+
+        name, ok = QInputDialog.getText(
+            self, "Chuyển layer", "Tên layer:", text="Schematic"
+        )
+        if ok and name.strip():
+            self.assign_selected_to_layer(name.strip())
+
+    def _apply_layer_states(self) -> None:
+        """Apply visibility and effective lock (node lock or layer lock) to items."""
+        for node_id, item in self._node_items.items():
+            node = self.project.nodes.get(node_id)
+            if node is None:
+                continue
+            layer = self.project.layer(node.layer)
+            item.setVisible(layer.visible)
+            item.set_locked(node.locked or layer.locked)
+        for wire in self.project.wires.values():
+            node_a = self.project.nodes.get(wire.endpoint_a.node_id)
+            node_b = self.project.nodes.get(wire.endpoint_b.node_id)
+            visible = True
+            for node in (node_a, node_b):
+                if node is not None and not self.project.layer(node.layer).visible:
+                    visible = False
+            wire_item = self._wire_items.get(wire.id)
+            if wire_item is not None:
+                wire_item.setVisible(visible)
+
+    def _refresh_layers_panel(self) -> None:
+        """Refresh the layer table from the project layers."""
+        panel = getattr(self, "_layers_panel", None)
+        if panel is not None:
+            panel.refresh(list(self.project.layers.values()))
 
     def toggle_lock_selected(self) -> None:
         """Lock/unlock every selected node (one undoable command per node)."""
@@ -2326,6 +2430,8 @@ class MainWindow(QMainWindow):
         self.refresh_all_wires()
         self.refresh_all_pairs()
         self._refresh_tables()
+        self._apply_layer_states()
+        self._refresh_layers_panel()
         self.undo_stack.clear()
 
     def load_project(

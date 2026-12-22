@@ -250,6 +250,25 @@ class SetNodeLockedCommand(QUndoCommand):
         self._window.set_node_locked(self._node_id, not self._locked)
 
 
+class SetNodeLayerCommand(QUndoCommand):
+    """Move a node to another drawing layer."""
+
+    def __init__(self, window: MainWindow, node_id: str, old: str, new: str) -> None:
+        super().__init__("Đổi layer nút")
+        self._window = window
+        self._node_id = node_id
+        self._old = old
+        self._new = new
+
+    def redo(self) -> None:
+        """Apply the new layer."""
+        self._window.set_node_layer(self._node_id, self._new)
+
+    def undo(self) -> None:
+        """Restore the old layer."""
+        self._window.set_node_layer(self._node_id, self._old)
+
+
 class AlignNodesCommand(QUndoCommand):
     """Move several nodes at once (alignment, auto-layout)."""
 
