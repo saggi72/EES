@@ -130,3 +130,4 @@
 | 2026-12-23 00:58 | Đêm 2 T15: test thao tác chuột/phím thật — kéo chọn window/crossing, ORTHO ràng buộc điểm chọn, lịch sử lệnh Up/Down, Enter lặp lệnh, Esc huỷ; 6 test mới (438 tổng), coverage 87% | PASSED | `tests/ui1/test_real_interactions.py` |
 | 2026-12-23 01:05 | Đêm 2 T16: trạng thái hover cho nút (viền xanh nhạt, khác rõ với thường/chọn/khoá/lỗi); 5 test mới (443 tổng), coverage 87% | PASSED | `tests/ui1/test_hover_state.py` |
 | 2026-12-23 01:12 | Đêm 2 T17: test đường thả nút từ palette (QDropEvent thật), chặn loại nút lạ (trước đây crash KeyError), dữ liệu tách biệt giữa các sheet, MOVE/ROTATE bằng click chuột thật; ROTATE kết thúc đúng sau khi áp dụng; 5 test mới (448 tổng), coverage 87% | PASSED | `tests/ui1/test_drop_and_sheets.py` |
+| 2026-12-23 01:20 | Đêm 2 T18: tab Topology tự fit đồ thị khi hiện/làm mới, ảnh topology theme tối; 448 test, coverage 87% | PASSED | `docs/reports/night2-t18-topology-dark.png` |
