@@ -2287,15 +2287,23 @@ class MainWindow(QMainWindow):
             self.open_from(Path(path))
 
     def save_to(self, path: Path) -> None:
-        """Save the whole book to *path* (F9/F-F)."""
+        """Save the whole book to *path* (F9/F-F); reports errors instead of crashing."""
         self._sync_active_sheet()
-        save_book(self.book, path)
+        try:
+            save_book(self.book, path)
+        except OSError as error:
+            self._status(f"Lỗi lưu: {path} ({error.strerror or error})")
+            return
         self._current_path = path
         self._status(f"Đã lưu: {path} ({len(self.book.sheets)} sheet)")
 
     def open_from(self, path: Path) -> None:
-        """Open a book from *path* (v1/v2 files load as one sheet)."""
-        book = load_book(path)
+        """Open a book from *path* (v1/v2 files load as one sheet); errors are reported."""
+        try:
+            book = load_book(path)
+        except (OSError, ValueError) as error:
+            self._status(f"Lỗi mở: {path} ({error})")
+            return
         self.book = book
         self._rebuild_sheet_tabs()
         sheet = book.active()
