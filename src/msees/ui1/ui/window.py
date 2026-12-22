@@ -1301,12 +1301,22 @@ class MainWindow(QMainWindow):
         self._view_tabs.setCurrentWidget(self._canvas)
 
     # -------------------------------------------------------------- actions
+    def _unique_node_name(self, kind: str) -> str:
+        """Return a unique device name for *kind* (ECU-1, ECU-2, ...)."""
+        existing = {node.name for node in self.project.nodes.values()}
+        if kind not in existing:
+            return kind
+        index = 2
+        while f"{kind}-{index}" in existing:
+            index += 1
+        return f"{kind}-{index}"
+
     def on_drop(self, kind: str, x: float, y: float) -> None:
         """Handle a palette drop: create the node at the nearest free spot (F7)."""
         node = Node(
             id=new_id(),
             kind=kind,
-            name=kind,
+            name=self._unique_node_name(kind),
             pins=[
                 Pin(id=new_id(), code=code, signal_name=signal)
                 for code, signal in DEFAULT_PINS[kind]

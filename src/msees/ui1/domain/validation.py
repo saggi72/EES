@@ -11,6 +11,8 @@ Rules:
 - VAL-008 WARNING fuse without an output wire
 - VAL-009 WARNING pin used by more than one wire (duplicate assignment)
 - VAL-010 WARNING mass/ground node not connected
+- VAL-011 ERROR   two nodes share the same device name
+- VAL-012 ERROR   power source (BATTERY) wired directly to mass/ground
 
 Thresholds are configurable (``ValidationConfig``); the default is TBD, so
 VAL-006 stays silent until a limit is configured — nothing is invented.
@@ -100,6 +102,8 @@ def validate_project(
     issues.extend(_check_duplicate_pin_usage(project))
     issues.extend(_check_masses(project))
     issues.extend(_check_unconnected_pins(project))
+    issues.extend(_check_duplicate_names(project))
+    issues.extend(_check_power_short(project))
     order = {severity: index for index, severity in enumerate(SEVERITIES)}
     issues.sort(key=lambda issue: order.get(issue.severity, len(SEVERITIES)))
     return issues
@@ -286,6 +290,50 @@ def _check_masses(project: Project) -> list[ValidationIssue]:
                     "VAL-010",
                     f"Mass không nối: {node.name}",
                     node_id=node.id,
+                )
+            )
+    return issues
+
+
+def _check_duplicate_names(project: Project) -> list[ValidationIssue]:
+    """VAL-011: two nodes share the same device name (ambiguous references)."""
+    issues: list[ValidationIssue] = []
+    by_name: dict[str, list[str]] = {}
+    for node in project.nodes.values():
+        by_name.setdefault(node.name.strip().lower(), []).append(node.id)
+    for _name, node_ids in by_name.items():
+        if len(node_ids) < 2:
+            continue
+        for node_id in node_ids[1:]:
+            node = project.nodes[node_id]
+            issues.append(
+                ValidationIssue(
+                    "ERROR",
+                    "VAL-011",
+                    f"Trùng tên thiết bị: {node.name} ({len(node_ids)} nút)",
+                    node_id=node_id,
+                )
+            )
+    return issues
+
+
+def _check_power_short(project: Project) -> list[ValidationIssue]:
+    """VAL-012: a BATTERY wired directly to a MASS/GROUND node (short circuit)."""
+    issues: list[ValidationIssue] = []
+    ground_kinds = ("MASS", "GROUND")
+    for wire in project.wires.values():
+        node_a = project.nodes.get(wire.endpoint_a.node_id)
+        node_b = project.nodes.get(wire.endpoint_b.node_id)
+        if node_a is None or node_b is None:
+            continue
+        pair = {node_a.kind, node_b.kind}
+        if "BATTERY" in pair and pair & set(ground_kinds):
+            issues.append(
+                ValidationIssue(
+                    "ERROR",
+                    "VAL-012",
+                    f"Ngắn mạch nguồn–mass: {node_a.name} — {node_b.name}",
+                    wire_id=wire.id,
                 )
             )
     return issues
