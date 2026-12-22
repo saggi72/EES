@@ -848,6 +848,7 @@ class MainWindow(QMainWindow):
             moves.append((node_id, old, (round(new_x, 1), round(new_y, 1))))
         self.undo_stack.push(AlignNodesCommand(self, moves, "Xoay"))
         self._status(f"Đã xoay {len(moves)} nút {angle_deg:g}°")
+        self._finish_command()
 
     def _command_mirror(self, first: tuple[float, float], second: tuple[float, float]) -> None:
         """Mirror the selected nodes across the first->second axis (undoable)."""
@@ -1361,6 +1362,9 @@ class MainWindow(QMainWindow):
 
     def on_drop(self, kind: str, x: float, y: float) -> None:
         """Handle a palette drop: create the node at the nearest free spot (F7)."""
+        if kind not in DEFAULT_PINS:
+            self._status(f"Loại nút không hợp lệ: {kind}")
+            return
         node = Node(
             id=new_id(),
             kind=kind,
