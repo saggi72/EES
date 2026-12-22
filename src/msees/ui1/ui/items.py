@@ -24,6 +24,7 @@ from msees.ui1.constants import (
     BEND_HANDLE_MM,
     COLOR_BEND_HANDLE,
     COLOR_ERROR,
+    COLOR_HOVER,
     COLOR_LOCKED,
     COLOR_NODE_BORDER,
     COLOR_PAIR,
@@ -107,6 +108,7 @@ class NodeItem(QGraphicsItem):
         self._press_pos = QPointF(0.0, 0.0)
         self._error = False
         self._locked = node.locked
+        self._hovered = False
         self._palette: CanvasPalette = LIGHT_CANVAS
         self.pins: list[PinItem] = []
         for index, pin in enumerate(node.pins):
@@ -128,6 +130,20 @@ class NodeItem(QGraphicsItem):
         self._locked = locked
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not locked)
         self.update()
+
+    def hoverEnterEvent(self, event: Any) -> None:
+        """Highlight the node border while the cursor is over it."""
+        self._hovered = True
+        self.update()
+        if event is not None:
+            super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event: Any) -> None:
+        """Drop the hover highlight."""
+        self._hovered = False
+        self.update()
+        if event is not None:
+            super().hoverLeaveEvent(event)
 
     def set_palette(self, palette: CanvasPalette) -> None:
         """Apply a canvas palette (light/dark theme) and repaint."""
@@ -165,6 +181,9 @@ class NodeItem(QGraphicsItem):
         elif self._locked:
             border = QColor(COLOR_LOCKED)
             width = 0.5
+        elif self._hovered:
+            border = QColor(COLOR_HOVER)
+            width = 0.45
         else:
             border = QColor(COLOR_NODE_BORDER)
             width = 0.3
