@@ -500,6 +500,10 @@ class MainWindow(QMainWindow):
         if bar is not None:
             bar.showMessage(message)
 
+    def status_message(self, message: str) -> None:
+        """Public alias of ``_status`` for the canvas (selection feedback)."""
+        self._status(message)
+
     def _status_toggle(
         self, text: str, handler: Any, tooltip: str, checked: bool = True
     ) -> QToolButton:

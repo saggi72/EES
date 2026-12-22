@@ -26,6 +26,8 @@ from msees.ui1.constants import (
     COLOR_BG,
     COLOR_CROSSHAIR,
     COLOR_GRID,
+    COLOR_SELECT_CROSSING,
+    COLOR_SELECT_WINDOW,
     COLOR_WIRE,
     COLOR_ZONE_TEXT,
     GRID_MM,
@@ -37,7 +39,7 @@ from msees.ui1.constants import (
     ZOOM_STEP,
 )
 from msees.ui1.scene.snap import find_snap
-from msees.ui1.ui.items import PinItem
+from msees.ui1.ui.items import NodeItem, PinItem, WireItem
 
 if TYPE_CHECKING:
     from msees.ui1.ui.window import MainWindow
@@ -75,6 +77,9 @@ class CanvasView(QGraphicsView):
         self._wire_preview: QGraphicsLineItem | None = None
         self._cursor_scene_pos: QPointF | None = None
         self._snap_result: tuple[str, float, float] | None = None
+        self._selecting = False
+        self._select_start: QPointF | None = None
+        self._select_current: QPointF | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
 
@@ -162,6 +167,27 @@ class CanvasView(QGraphicsView):
             painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
         if self._snap_result is not None:
             self._draw_snap_marker(painter, *self._snap_result)
+        if self._selecting and self._select_start is not None and self._select_current is not None:
+            self._draw_selection_rect(painter)
+
+    def _draw_selection_rect(self, painter: QPainter) -> None:
+        """Draw the window (blue, solid) or crossing (green, dashed) selection box."""
+        assert self._select_start is not None and self._select_current is not None
+        rect = QRectF(self._select_start, self._select_current).normalized()
+        window_mode = self._select_current.x() >= self._select_start.x()
+        pen = QPen(QColor(COLOR_SELECT_WINDOW if window_mode else COLOR_SELECT_CROSSING), 1.2)
+        pen.setCosmetic(True)
+        if not window_mode:
+            pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(rect)
+
+    def selection_mode(self) -> str | None:
+        """Return 'window' / 'crossing' while selecting, else None (tests)."""
+        if not self._selecting or self._select_start is None or self._select_current is None:
+            return None
+        return "window" if self._select_current.x() >= self._select_start.x() else "crossing"
 
     def _draw_snap_marker(self, painter: QPainter, kind: str, x: float, y: float) -> None:
         """Draw the snap symbol for *kind* at (x, y): square/circle/triangle/X/diamond."""
@@ -241,6 +267,16 @@ class CanvasView(QGraphicsView):
                     self._wire_start.set_highlight(False)
                     self._wire_start = None
                 self._wire_dragging = False
+            event.accept()
+            return
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+            and self.itemAt(event.position().toPoint()) is None
+        ):
+            self._selecting = True
+            self._select_start = self.mapToScene(event.position().toPoint())
+            self._select_current = self._select_start
             event.accept()
             return
         if (
@@ -358,6 +394,10 @@ class CanvasView(QGraphicsView):
         viewport = self.viewport()
         if viewport is not None:
             viewport.update()
+        if self._selecting:
+            self._select_current = scene_pos
+            event.accept()
+            return
         if self._wire_dragging and self._wire_start is not None:
             start = self._wire_start.scenePos()
             if self._wire_preview is None:
@@ -375,8 +415,11 @@ class CanvasView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent | None) -> None:
-        """End panning or finish a pin-to-pin wire drag."""
+        """End panning, finish a pin-to-pin wire drag or a window/crossing selection."""
         if event is None:
+            return
+        if self._selecting:
+            self._finish_selection(event)
             return
         if self._wire_dragging:
             self._wire_dragging = False
@@ -404,6 +447,30 @@ class CanvasView(QGraphicsView):
             event.accept()
             return
         super().mouseReleaseEvent(event)
+
+    def _finish_selection(self, event: QMouseEvent) -> None:
+        """Select items: window (left->right, fully inside) or crossing (right->left)."""
+        start = self._select_start
+        current = self.mapToScene(event.position().toPoint())
+        self._selecting = False
+        self._select_start = None
+        self._select_current = None
+        event.accept()
+        scene = self.scene()
+        if scene is None or start is None:
+            return
+        rect = QRectF(start, current).normalized()
+        window_mode = current.x() >= start.x()
+        scene.clearSelection()
+        for item in scene.items():
+            if not isinstance(item, (NodeItem, WireItem)):
+                continue
+            bounds = item.sceneBoundingRect()
+            hit = rect.contains(bounds) if window_mode else rect.intersects(bounds)
+            if hit:
+                item.setSelected(True)
+        mode_text = "window" if window_mode else "crossing"
+        self._window.status_message(f"Chọn {mode_text}: {len(scene.selectedItems())} đối tượng")
 
     def _handle_pin_click(self, pin: PinItem) -> None:
         """Start or finish a wire between two pins."""
