@@ -1457,7 +1457,8 @@ class MainWindow(QMainWindow):
             for pair in self.project.connector_pairs.values()
             if pair.node_a_id in node_ids or pair.node_b_id in node_ids
         ]
-        self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires, pairs))
+        bends = {wire.id: self.wire_bends[wire.id] for wire in wires if wire.id in self.wire_bends}
+        self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires, pairs, bends))
         self._status("Đã xoá đối tượng")
 
     def set_node_locked(self, node_id: str, locked: bool) -> None:

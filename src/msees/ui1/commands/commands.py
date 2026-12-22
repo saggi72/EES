@@ -104,12 +104,14 @@ class DeleteSelectionCommand(QUndoCommand):
         nodes: list[tuple[Node, float, float]],
         wires: list[Wire],
         pairs: list[ConnectorPair] | None = None,
+        bends: dict[str, float] | None = None,
     ) -> None:
         super().__init__("Xoá đối tượng")
         self._window = window
         self._nodes = nodes
         self._wires = wires
         self._pairs = pairs or []
+        self._bends = bends or {}
 
     def redo(self) -> None:
         """Remove wires first, then nodes (their pairs go with them)."""
@@ -119,13 +121,16 @@ class DeleteSelectionCommand(QUndoCommand):
             self._window.remove_node(node.id)
 
     def undo(self) -> None:
-        """Re-insert nodes first, then their pairs, then wires."""
+        """Re-insert nodes first, then their pairs, then wires with their bends."""
         for node, x, y in self._nodes:
             self._window.insert_node(node, x, y)
         for pair in self._pairs:
             self._window.insert_connector_pair(pair)
         for wire in self._wires:
             self._window.insert_wire(wire)
+            bend = self._bends.get(wire.id)
+            if bend is not None:
+                self._window.set_wire_bend(wire.id, bend)
 
 
 class DuplicateNodeCommand(QUndoCommand):

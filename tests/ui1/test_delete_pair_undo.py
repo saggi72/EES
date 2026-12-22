@@ -73,3 +73,23 @@ def test_redo_delete_removes_pair_again(window: MainWindow) -> None:
     window.undo_stack.redo()
     assert first not in window.project.nodes
     assert pair_id not in window.project.connector_pairs
+
+
+def test_undo_delete_restores_wire_bend(window: MainWindow) -> None:
+    window.on_drop("ECU", 0.0, 0.0)
+    window.on_drop("CONNECTOR", 300.0, 0.0)
+    ecu_id, connector_id = list(window.project.nodes)
+    ecu_item = window.node_item(ecu_id)
+    connector_item = window.node_item(connector_id)
+    assert ecu_item and connector_item
+    window.create_wire(ecu_item.pins[0], connector_item.pins[0])
+    wire_id = next(iter(window.project.wires))
+    window.set_wire_bend(wire_id, 170.0)
+    wire_item = window.wire_item(wire_id)
+    assert wire_item is not None
+    wire_item.setSelected(True)
+    window.delete_selection()
+    assert wire_id not in window.project.wires
+    window.undo_stack.undo()
+    assert wire_id in window.project.wires
+    assert window.wire_bends.get(wire_id) == pytest.approx(170.0)
