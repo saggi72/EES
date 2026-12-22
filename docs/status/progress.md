@@ -133,3 +133,4 @@
 | 2026-12-23 01:20 | Đêm 2 T18: tab Topology tự fit đồ thị khi hiện/làm mới, ảnh topology theme tối; 448 test, coverage 87% | PASSED | `docs/reports/night2-t18-topology-dark.png` |
 | 2026-12-23 01:30 | Đêm 2 T19: test phím tắt thật — Ctrl+Z/Y, Ctrl+C/V, Ctrl+D, Delete, F3/F7/F8; 7 test mới (455 tổng), coverage 87% | PASSED | `tests/ui1/test_keyboard_shortcuts.py` |
 | 2026-12-23 01:40 | Đêm 2 T20: sửa lỗi undo — xoá nút có connector pair giờ phục hồi pair khi Undo (DeleteSelectionCommand mang theo pairs); 3 test hồi quy (458 tổng), coverage 87% | PASSED | `tests/ui1/test_delete_pair_undo.py` |
+| 2026-12-23 01:50 | Đêm 2 T20b: undo xoá dây phục hồi cả điểm uốn; 1 test hồi quy thêm (459 tổng), coverage 88% | PASSED | `tests/ui1/test_delete_pair_undo.py` |
