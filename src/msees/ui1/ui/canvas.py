@@ -31,6 +31,8 @@ from msees.ui1.constants import (
     WIRE_PEN_MM,
     ZONE_COL_MM,
     ZONE_ROW_MM,
+    ZOOM_MAX,
+    ZOOM_MIN,
     ZOOM_STEP,
 )
 from msees.ui1.scene.snap import find_snap
@@ -275,19 +277,28 @@ class CanvasView(QGraphicsView):
         self._snap_result = None if result is None else (result.kind, result.x, result.y)
 
     def wheelEvent(self, event: Any) -> None:
-        """Zoom with the mouse wheel."""
+        """Zoom with the mouse wheel (clamped to the CAD zoom range)."""
         factor = ZOOM_STEP if event.angleDelta().y() > 0 else 1 / ZOOM_STEP
-        self.scale(factor, factor)
-        self.zoom_changed.emit(self.zoom_level())
+        self._apply_zoom(factor)
 
     def zoom_in(self) -> None:
         """Zoom in one step (toolbar/keyboard)."""
-        self.scale(ZOOM_STEP, ZOOM_STEP)
-        self.zoom_changed.emit(self.zoom_level())
+        self._apply_zoom(ZOOM_STEP)
 
     def zoom_out(self) -> None:
         """Zoom out one step (toolbar/keyboard)."""
-        self.scale(1 / ZOOM_STEP, 1 / ZOOM_STEP)
+        self._apply_zoom(1 / ZOOM_STEP)
+
+    def _apply_zoom(self, factor: float) -> None:
+        """Scale by *factor* but keep the zoom inside [ZOOM_MIN, ZOOM_MAX]."""
+        target = self.zoom_level() * factor
+        if target < ZOOM_MIN:
+            factor = ZOOM_MIN / self.zoom_level()
+        elif target > ZOOM_MAX:
+            factor = ZOOM_MAX / self.zoom_level()
+        if abs(factor - 1.0) < 1e-9:
+            return
+        self.scale(factor, factor)
         self.zoom_changed.emit(self.zoom_level())
 
     def _pin_at(self, pos: QPoint) -> PinItem | None:
