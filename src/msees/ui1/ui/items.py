@@ -503,14 +503,16 @@ class WireItem(QGraphicsPathItem):
         return super().itemChange(change, value)
 
     def mousePressEvent(self, event: Any) -> None:
-        """Start dragging the bend when the press lands on the handle."""
+        """Start dragging the bend when the press lands on the handle or, for an
+        already-selected wire, anywhere on the wire body (segment drag)."""
         handle_pos = self._handle.pos()
         local = self.mapFromScene(event.scenePos())
-        if (
+        on_handle = (
             self._handle.isVisible()
             and abs(local.x() - handle_pos.x()) <= BEND_HANDLE_MM * 2
             and abs(local.y() - handle_pos.y()) <= BEND_HANDLE_MM * 2
-        ):
+        )
+        if on_handle or (self.isSelected() and len(self._points) >= 3):
             self._dragging_bend = True
             self._bend_moved = False
             self._bend_before = self._bend_value
