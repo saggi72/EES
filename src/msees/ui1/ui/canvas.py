@@ -280,6 +280,28 @@ class CanvasView(QGraphicsView):
         self.scale(factor, factor)
         self.zoom_changed.emit(self.zoom_level())
 
+    def zoom_in(self) -> None:
+        """Zoom in one step (toolbar/keyboard)."""
+        self.scale(ZOOM_STEP, ZOOM_STEP)
+        self.zoom_changed.emit(self.zoom_level())
+
+    def zoom_out(self) -> None:
+        """Zoom out one step (toolbar/keyboard)."""
+        self.scale(1 / ZOOM_STEP, 1 / ZOOM_STEP)
+        self.zoom_changed.emit(self.zoom_level())
+
+    def _pin_at(self, pos: QPoint) -> PinItem | None:
+        """Return the PinItem under *pos*, ignoring decorative items on top."""
+        scene = self.scene()
+        if scene is None:
+            return None
+        for item in scene.items(self.mapToScene(pos)):
+            if isinstance(item, PinItem):
+                return item
+            if isinstance(item, (NodeItem, WireItem)):
+                return None
+        return None
+
     def mousePressEvent(self, event: QMouseEvent | None) -> None:
         """Middle-button pan; left-drag on empty space pans; wire-mode pin clicks."""
         if event is None:
@@ -303,9 +325,9 @@ class CanvasView(QGraphicsView):
             event.accept()
             return
         if self._wire_mode and event.button() == Qt.MouseButton.LeftButton:
-            item = self.itemAt(event.position().toPoint())
-            if isinstance(item, PinItem):
-                self._handle_pin_click(item)
+            pin = self._pin_at(event.position().toPoint())
+            if pin is not None:
+                self._handle_pin_click(pin)
                 self._wire_dragging = self._wire_start is not None
             else:
                 if self._wire_start is not None:

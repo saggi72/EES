@@ -272,6 +272,8 @@ class SheetFrameItem(QGraphicsItem):
         self._width = width
         self._height = height
         self.setZValue(-1)
+        # the frame is decoration: it must never swallow clicks meant for nodes
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
     def set_page(self, width: float, height: float) -> None:
         """Resize the frame to a new page size and repaint."""
@@ -345,6 +347,8 @@ class TitleBlockItem(QGraphicsItem):
         self._width = self.WIDTH
         self._height = self.HEIGHT
         self.setZValue(3)
+        # the title block is decoration: it must never swallow clicks on nodes
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
 
     def set_size(self, width: float, height: float) -> None:
         """Resize the block (it shrinks to fit smaller sheets like A4)."""
