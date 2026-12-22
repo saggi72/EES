@@ -1344,6 +1344,8 @@ class MainWindow(QMainWindow):
     def show_topology(self) -> None:
         """Switch to the Topology tab (tests/menu)."""
         self._view_tabs.setCurrentWidget(self._topology_view)
+        self._topology_view.refresh(self.project, self.layout_model)
+        self._topology_view.fit()
 
     def show_schematic(self) -> None:
         """Switch to the Schematic tab (tests/menu)."""

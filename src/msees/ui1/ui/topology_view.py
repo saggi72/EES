@@ -107,6 +107,8 @@ class TopologyView(QGraphicsView):
                 length_label.setPos(mid_x + 2.0, mid_y - 10.0)
                 length_label.setZValue(2)
         scene.setSceneRect(scene.itemsBoundingRect().adjusted(-40, -40, 40, 40))
+        if self.isVisible():
+            self.fit()
 
     def fit(self) -> None:
         """Fit the whole graph into the view."""
