@@ -8,8 +8,8 @@
 
 | Hạng mục | Trước phiên | Sau phiên |
 |---|---|---|
-| Test | 282 PASSED | **455 PASSED** (+173 test mới) |
-| Coverage | 85% | **87%** |
+| Test | 282 PASSED | **459 PASSED** (+177 test mới) |
+| Coverage | 85% | **88%** |
 | mypy (strict) | sạch | **sạch** (168 file) |
 | ruff | sạch | **sạch** |
 | Dependency rules R1–R4 | 0 vi phạm | **0 vi phạm** |
@@ -66,6 +66,8 @@
 4. **`endpoint_label` crash với pin hỏng** (T5): trả nhãn an toàn.
 5. **Demo seed chồng lên khung tên** (T14): dời toạ độ demo vào vùng vẽ, fit sau khi show.
 6. **Thả 2 nút cùng loại trùng tên** (T9): tự đánh số tên (ECU-1, ECU-2).
+7. **Undo xoá nút không phục hồi connector pair** (T20): `DeleteSelectionCommand` mang theo pairs.
+8. **Undo xoá dây không phục hồi điểm uốn** (T20b): command mang theo bends.
 
 ## 4. Ảnh trước / sau (đã tự mở xem từng ảnh)
 
@@ -85,9 +87,9 @@
 | `docs/reports/night2-t13-move.png` | Lệnh MOVE đang chạy: prompt + crosshair + snap |
 | `docs/reports/night2-t18-topology-dark.png` | Topology theme tối, tự fit |
 
-## 5. Số liệu lần chạy cuối (01:05, 23/12/2026)
-- `pytest -q`: **455 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
-- `pytest --cov=msees`: **TOTAL 87%** (8430 stmts, 745 miss)
+## 5. Số liệu lần chạy cuối (01:10, 23/12/2026)
+- `pytest -q`: **459 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
+- `pytest --cov=msees`: **TOTAL 88%** (8439 stmts, 738 miss)
 - `ruff check .`: All checks passed
 - `mypy`: Success: no issues found in 168 source files
 - `tools/check_dependencies.py`: OK: no dependency rule violations (R1-R4)
