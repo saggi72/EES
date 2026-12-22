@@ -86,6 +86,12 @@ from msees.ui1.scene.geometry import find_free_position, mirror_point, node_size
 from msees.ui1.scene.layout import LayoutModel
 from msees.ui1.scene.layout_engine import compute_auto_layout
 from msees.ui1.scene.routes import route_points, wire_length
+from msees.ui1.scene.snap import (
+    SnapCandidate,
+    find_snap,
+    polyline_intersections,
+    polyline_midpoint,
+)
 from msees.ui1.ui.canvas import CanvasView
 from msees.ui1.ui.column_mapping_dialog import ColumnMappingDialog
 from msees.ui1.ui.command_line import CommandLine, parse_command, parse_number, parse_point
@@ -814,6 +820,49 @@ class MainWindow(QMainWindow):
     def object_snap(self) -> bool:
         """Return True when object snap is active."""
         return self._object_snap
+
+    def snap_candidates(self) -> list[SnapCandidate]:
+        """Return every snappable point: pins, wire ends/midpoints, intersections, centres."""
+        candidates: list[SnapCandidate] = []
+        for node_id, item in self._node_items.items():
+            node = self.project.nodes.get(node_id)
+            if node is None:
+                continue
+            for pin_item in item.pins:
+                pos = pin_item.scenePos()
+                candidates.append(SnapCandidate("PIN", pos.x(), pos.y()))
+            origin = item.scenePos()
+            width, height = node_size(node)
+            candidates.append(
+                SnapCandidate("CENTER", origin.x() + width / 2, origin.y() + height / 2)
+            )
+        routes: list[list[tuple[float, float]]] = []
+        for wire in self.project.wires.values():
+            start = self._pin_scene_pos(wire.endpoint_a)
+            end = self._pin_scene_pos(wire.endpoint_b)
+            if start is None or end is None:
+                continue
+            points = route_points(start, end, self.wire_bends.get(wire.id))
+            routes.append(points)
+            mid = polyline_midpoint(points)
+            if mid is not None:
+                candidates.append(SnapCandidate("MIDPOINT", mid[0], mid[1]))
+            candidates.append(SnapCandidate("ENDPOINT", points[0][0], points[0][1]))
+            candidates.append(SnapCandidate("ENDPOINT", points[-1][0], points[-1][1]))
+        for index, first in enumerate(routes):
+            for second in routes[index + 1 :]:
+                for point in polyline_intersections(first, second):
+                    candidates.append(SnapCandidate("INTERSECTION", point[0], point[1]))
+        return candidates
+
+    def snap_at(self, x: float, y: float) -> tuple[float, float] | None:
+        """Return the snapped point near (x, y) when object snap is on."""
+        if not self._object_snap:
+            return None
+        result = find_snap(self.snap_candidates(), x, y)
+        if result is None:
+            return None
+        return result.x, result.y
 
     def set_grid_visible(self, visible: bool) -> None:
         """Show/hide the grid and keep the toolbar action and status button in sync."""

@@ -36,10 +36,14 @@ from msees.ui1.constants import (
     ZONE_ROW_MM,
     ZOOM_STEP,
 )
+from msees.ui1.scene.snap import find_snap
 from msees.ui1.ui.items import PinItem
 
 if TYPE_CHECKING:
     from msees.ui1.ui.window import MainWindow
+
+SNAP_MARKER_MM = 3.0
+SNAP_MARKER_COLOR = "#ff6f00"
 
 
 class CanvasView(QGraphicsView):
@@ -70,6 +74,7 @@ class CanvasView(QGraphicsView):
         self._wire_dragging = False
         self._wire_preview: QGraphicsLineItem | None = None
         self._cursor_scene_pos: QPointF | None = None
+        self._snap_result: tuple[str, float, float] | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
 
@@ -143,17 +148,60 @@ class CanvasView(QGraphicsView):
             )
 
     def drawForeground(self, painter: QPainter | None, rect: Any) -> None:
-        """Draw the CAD crosshair at the cursor position (full viewport)."""
+        """Draw the CAD crosshair and the object-snap marker at the cursor."""
         super().drawForeground(painter, rect)
-        if painter is None or self._cursor_scene_pos is None:
+        if painter is None:
             return
-        pen = QPen(QColor(COLOR_CROSSHAIR))
+        if self._cursor_scene_pos is not None:
+            pen = QPen(QColor(COLOR_CROSSHAIR))
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            x = self._cursor_scene_pos.x()
+            y = self._cursor_scene_pos.y()
+            painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+            painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+        if self._snap_result is not None:
+            self._draw_snap_marker(painter, *self._snap_result)
+
+    def _draw_snap_marker(self, painter: QPainter, kind: str, x: float, y: float) -> None:
+        """Draw the snap symbol for *kind* at (x, y): square/circle/triangle/X/diamond."""
+        pen = QPen(QColor(SNAP_MARKER_COLOR), 1.6)
         pen.setCosmetic(True)
         painter.setPen(pen)
-        x = self._cursor_scene_pos.x()
-        y = self._cursor_scene_pos.y()
-        painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
-        painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        half = SNAP_MARKER_MM
+        if kind == "PIN":
+            painter.drawRect(QRectF(x - half, y - half, 2 * half, 2 * half))
+        elif kind == "ENDPOINT":
+            painter.drawEllipse(QPointF(x, y), half, half)
+        elif kind == "MIDPOINT":
+            painter.drawPolygon(
+                QPointF(x, y - half),
+                QPointF(x - half, y + half),
+                QPointF(x + half, y + half),
+            )
+        elif kind == "INTERSECTION":
+            painter.drawLine(QPointF(x - half, y - half), QPointF(x + half, y + half))
+            painter.drawLine(QPointF(x - half, y + half), QPointF(x + half, y - half))
+        else:  # CENTER
+            painter.drawPolygon(
+                QPointF(x, y - half),
+                QPointF(x + half, y),
+                QPointF(x, y + half),
+                QPointF(x - half, y),
+            )
+
+    def snap_result(self) -> tuple[str, float, float] | None:
+        """Return the current snap marker (kind, x, y) or None (tests)."""
+        return self._snap_result
+
+    def _update_snap(self, x: float, y: float) -> None:
+        """Recompute the snap marker near (x, y) from the window's candidates."""
+        if not self._window.object_snap():
+            self._snap_result = None
+            return
+        result = find_snap(self._window.snap_candidates(), x, y)
+        self._snap_result = None if result is None else (result.kind, result.x, result.y)
 
     def wheelEvent(self, event: Any) -> None:
         """Zoom with the mouse wheel."""
@@ -177,6 +225,9 @@ class CanvasView(QGraphicsView):
             and self._window.command_active()
         ):
             point = self.mapToScene(event.position().toPoint())
+            snapped = self._window.snap_at(point.x(), point.y())
+            if snapped is not None:
+                point = QPointF(*snapped)
             self.point_picked.emit(point.x(), point.y())
             event.accept()
             return
@@ -303,6 +354,7 @@ class CanvasView(QGraphicsView):
             return
         scene_pos = self.mapToScene(event.position().toPoint())
         self._cursor_scene_pos = scene_pos
+        self._update_snap(scene_pos.x(), scene_pos.y())
         viewport = self.viewport()
         if viewport is not None:
             viewport.update()
