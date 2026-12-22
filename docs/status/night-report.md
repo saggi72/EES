@@ -8,7 +8,7 @@
 
 | Hạng mục | Trước phiên | Sau phiên |
 |---|---|---|
-| Test | 282 PASSED | **448 PASSED** (+166 test mới) |
+| Test | 282 PASSED | **455 PASSED** (+173 test mới) |
 | Coverage | 85% | **87%** |
 | mypy (strict) | sạch | **sạch** (168 file) |
 | ruff | sạch | **sạch** |
@@ -85,9 +85,9 @@
 | `docs/reports/night2-t13-move.png` | Lệnh MOVE đang chạy: prompt + crosshair + snap |
 | `docs/reports/night2-t18-topology-dark.png` | Topology theme tối, tự fit |
 
-## 5. Số liệu lần chạy cuối (00:56, 23/12/2026)
-- `pytest -q`: **448 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
-- `pytest --cov=msees`: **TOTAL 87%** (8429 stmts, 748 miss)
+## 5. Số liệu lần chạy cuối (01:05, 23/12/2026)
+- `pytest -q`: **455 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
+- `pytest --cov=msees`: **TOTAL 87%** (8430 stmts, 745 miss)
 - `ruff check .`: All checks passed
 - `mypy`: Success: no issues found in 168 source files
 - `tools/check_dependencies.py`: OK: no dependency rule violations (R1-R4)
