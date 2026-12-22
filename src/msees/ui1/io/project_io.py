@@ -35,6 +35,8 @@ def _node_to_dict(node: Node) -> dict[str, Any]:
         data["target_sheet_id"] = node.target_sheet_id
     if node.target_node_id:
         data["target_node_id"] = node.target_node_id
+    if node.locked:
+        data["locked"] = True
     return data
 
 
@@ -50,6 +52,7 @@ def _node_from_dict(node_data: dict[str, Any]) -> Node:
         rating=node_data.get("rating", ""),
         target_sheet_id=node_data.get("target_sheet_id", ""),
         target_node_id=node_data.get("target_node_id", ""),
+        locked=bool(node_data.get("locked", False)),
     )
 
 

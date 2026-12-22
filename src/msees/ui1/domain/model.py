@@ -56,7 +56,8 @@ class Node:
     """A schematic node with its pins (rating is used by fuses, e.g. "3A").
 
     CROSS_REF nodes may point at a node on another sheet through
-    ``target_sheet_id`` + ``target_node_id`` (F-F).
+    ``target_sheet_id`` + ``target_node_id`` (F-F). ``locked`` nodes cannot be
+    moved or deleted until unlocked (layer lock, T5).
     """
 
     id: str
@@ -66,6 +67,7 @@ class Node:
     rating: str = ""
     target_sheet_id: str = ""
     target_node_id: str = ""
+    locked: bool = False
 
 
 @dataclass(frozen=True)
@@ -268,9 +270,15 @@ class Project:
         return {frozenset((wire.endpoint_a, wire.endpoint_b)) for wire in self.wires.values()}
 
     def endpoint_label(self, endpoint: Endpoint) -> str:
-        """Return a human label like ``ECU-A.X1.1`` for an endpoint."""
+        """Return a human label like ``ECU-A.X1.1`` for an endpoint.
+
+        Corrupt data (missing pin) yields ``NodeName.?`` instead of raising so
+        validation and rendering never crash on a broken project file.
+        """
         node = self.nodes.get(endpoint.node_id)
         if node is None:
             return "?"
-        pin = self.pin(endpoint.node_id, endpoint.pin_id)
+        pin = next((pin for pin in node.pins if pin.id == endpoint.pin_id), None)
+        if pin is None:
+            return f"{node.name}.?"
         return f"{node.name}.{pin.code}"

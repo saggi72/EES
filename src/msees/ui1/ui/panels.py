@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from PyQt6.QtCore import QMimeData, Qt
+from PyQt6.QtCore import QMimeData, QSize, Qt
 from PyQt6.QtGui import QDrag
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -22,19 +22,23 @@ from PyQt6.QtWidgets import (
 from msees.ui1.constants import NODE_MIME
 from msees.ui1.domain.label import format_wire_label
 from msees.ui1.domain.model import NODE_KINDS, Wire
+from msees.ui1.ui.icons import node_icon
 
 if TYPE_CHECKING:
     from msees.ui1.ui.window import MainWindow
 
 
 class PaletteWidget(QListWidget):
-    """Drag source listing the six node kinds (F1)."""
+    """Drag source listing the ten node kinds with icons (F1)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setDragEnabled(True)
+        self.setIconSize(QSize(18, 18))
         for kind in NODE_KINDS:
-            self.addItem(QListWidgetItem(kind))
+            item = QListWidgetItem(node_icon(kind), kind)
+            item.setToolTip(f"Kéo {kind} vào canvas")
+            self.addItem(item)
 
     def startDrag(self, supported_actions: Qt.DropAction) -> None:
         """Start a drag carrying the node kind."""

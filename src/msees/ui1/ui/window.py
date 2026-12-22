@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtCore import QRectF, QSize, Qt
 from PyQt6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QUndoStack
 from PyQt6.QtWidgets import (
     QDialog,
@@ -45,6 +45,7 @@ from msees.ui1.commands.commands import (
     EditWireFieldCommand,
     MoveNodeCommand,
     PasteCommand,
+    SetNodeLockedCommand,
     SetWireBendCommand,
 )
 from msees.ui1.constants import COLOR_BG, COLOR_PANEL
@@ -99,6 +100,7 @@ from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog
 from msees.ui1.ui.cross_ref_dialog import CrossRefDialog
 from msees.ui1.ui.files_window import FilesWindow
 from msees.ui1.ui.find_replace_dialog import FindReplaceDialog
+from msees.ui1.ui.icons import icon
 from msees.ui1.ui.items import NodeItem, PairItem, PinItem, TitleBlockItem, WireItem
 from msees.ui1.ui.jig_dialog import JigDialog
 from msees.ui1.ui.jig_window import JigWindow
@@ -278,6 +280,10 @@ class MainWindow(QMainWindow):
         pin_action = schematic_menu.addAction("Ghim/Bỏ ghim vị trí nút")
         if pin_action is not None:
             pin_action.triggered.connect(self.toggle_pin_selected)
+        lock_action = schematic_menu.addAction("Khoá/Mở khoá nút")
+        if lock_action is not None:
+            lock_action.setShortcut(QKeySequence("Ctrl+L"))
+            lock_action.triggered.connect(self.toggle_lock_selected)
         number_action = schematic_menu.addAction("Đánh số dây tự động")
         if number_action is not None:
             number_action.triggered.connect(self.auto_number_wires)
@@ -347,11 +353,38 @@ class MainWindow(QMainWindow):
         if help_action is not None:
             help_action.triggered.connect(self.show_help)
 
+    def _tool_action(
+        self,
+        toolbar: QToolBar,
+        text: str,
+        icon_name: str,
+        shortcut: str | None,
+        handler: Any,
+        tip: str | None = None,
+        checkable: bool = False,
+    ) -> QAction:
+        """Add one toolbar action with icon, shortcut and a name+shortcut tooltip."""
+        action = QAction(icon(icon_name), text, self)
+        if shortcut is not None:
+            action.setShortcut(QKeySequence(shortcut))
+        if checkable:
+            action.setCheckable(True)
+            action.toggled.connect(handler)
+        else:
+            action.triggered.connect(handler)
+        action.setToolTip(tip or (f"{text} ({shortcut})" if shortcut else text))
+        toolbar.addAction(action)
+        return action
+
     def _build_toolbar(self) -> None:
         toolbar = QToolBar("Chính")
+        toolbar.setIconSize(QSize(18, 18))
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(toolbar)
         io_button = QToolButton()
         io_button.setText("Nhập/Xuất")
+        io_button.setIcon(icon("import"))
+        io_button.setToolTip("Nhập/Xuất DXF, Excel, DB")
         io_menu = QMenu(self)
         for label, handler in (
             ("Xuất DXF", self.export_dxf_dialog),
@@ -367,111 +400,75 @@ class MainWindow(QMainWindow):
         io_button.setMenu(io_menu)
         io_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         toolbar.addWidget(io_button)
-        save_button = QAction("Lưu", self)
-        save_button.setShortcut(QKeySequence.StandardKey.Save)
-        save_button.triggered.connect(self.save_dialog)
-        toolbar.addAction(save_button)
-        export_dxf_button = QAction("Xuất DXF", self)
-        export_dxf_button.triggered.connect(self.export_dxf_dialog)
-        toolbar.addAction(export_dxf_button)
+        self._tool_action(toolbar, "Mở", "file-open", "Ctrl+O", self.open_dialog)
+        self._tool_action(toolbar, "Lưu", "file-save", "Ctrl+S", self.save_dialog)
         toolbar.addSeparator()
         undo_action = self.undo_stack.createUndoAction(self, "Undo")
         if undo_action is not None:
             undo_action.setShortcut(QKeySequence.StandardKey.Undo)
+            undo_action.setIcon(icon("edit-undo"))
+            undo_action.setToolTip("Hoàn tác (Ctrl+Z)")
             toolbar.addAction(undo_action)
         redo_action = self.undo_stack.createRedoAction(self, "Redo")
         if redo_action is not None:
             redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+            redo_action.setIcon(icon("edit-redo"))
+            redo_action.setToolTip("Làm lại (Ctrl+Y)")
             toolbar.addAction(redo_action)
+        self._tool_action(toolbar, "Sao chép", "edit-copy", "Ctrl+C", self.copy_selection)
+        self._tool_action(toolbar, "Dán", "edit-paste", "Ctrl+V", self.paste_clipboard)
+        self._tool_action(toolbar, "Nhân đôi", "edit-duplicate", "Ctrl+D", self.duplicate_selection)
+        self._tool_action(toolbar, "Xoá", "edit-delete", "Delete", self.delete_selection)
+        self._tool_action(
+            toolbar, "Khoá", "lock", "Ctrl+L", self.toggle_lock_selected,
+            tip="Khoá/mở khoá nút đang chọn (Ctrl+L)",
+        )
         toolbar.addSeparator()
-        wire_action = QAction("Wire mode", self)
-        wire_action.setCheckable(True)
-        wire_action.toggled.connect(self._canvas.set_wire_mode)
-        toolbar.addAction(wire_action)
-        fit_action = QAction("Fit", self)
-        fit_action.triggered.connect(self._canvas.fit)
-        toolbar.addAction(fit_action)
+        wire_action = self._tool_action(
+            toolbar, "Wire mode", "wire", "W", self.set_wire_mode,
+            tip="Nối dây: bật rồi click pin → pin (W)", checkable=True,
+        )
+        self._wire_action = wire_action
+        self._tool_action(toolbar, "Fit", "fit", "Home", self._canvas.fit)
+        self._tool_action(toolbar, "Zoom chọn", "zoom-select", None, self._canvas.zoom_to_selection)
         toolbar.addSeparator()
-        delete_action = QAction("Xoá", self)
-        delete_action.setShortcut(QKeySequence.StandardKey.Delete)
-        delete_action.triggered.connect(self.delete_selection)
-        toolbar.addAction(delete_action)
-        duplicate_action = QAction("Nhân đôi", self)
-        duplicate_action.setShortcut(QKeySequence("Ctrl+D"))
-        duplicate_action.triggered.connect(self.duplicate_selection)
-        toolbar.addAction(duplicate_action)
-        toolbar.addSeparator()
-        save_action = QAction("Lưu", self)
-        save_action.setShortcut(QKeySequence.StandardKey.Save)
-        save_action.triggered.connect(self.save_dialog)
-        toolbar.addAction(save_action)
-        open_action = QAction("Mở", self)
-        open_action.setShortcut(QKeySequence.StandardKey.Open)
-        open_action.triggered.connect(self.open_dialog)
-        toolbar.addAction(open_action)
-        toolbar.addSeparator()
-        copy_action = QAction("Sao chép", self)
-        copy_action.setShortcut(QKeySequence.StandardKey.Copy)
-        copy_action.triggered.connect(self.copy_selection)
-        toolbar.addAction(copy_action)
-        paste_action = QAction("Dán", self)
-        paste_action.setShortcut(QKeySequence.StandardKey.Paste)
-        paste_action.triggered.connect(self.paste_clipboard)
-        toolbar.addAction(paste_action)
-        toolbar.addSeparator()
-        zoom_sel_action = QAction("Zoom chọn", self)
-        zoom_sel_action.triggered.connect(self._canvas.zoom_to_selection)
-        toolbar.addAction(zoom_sel_action)
-        grid_action = QAction("Lưới", self)
-        grid_action.setCheckable(True)
+        grid_action = self._tool_action(
+            toolbar, "Lưới", "grid", "F7", self.set_grid_visible,
+            tip="Bật/tắt lưới mm (F7)", checkable=True,
+        )
         grid_action.setChecked(True)
-        grid_action.setToolTip("Bật/tắt lưới mm (F7)")
-        grid_action.toggled.connect(self.set_grid_visible)
         self._grid_action = grid_action
-        toolbar.addAction(grid_action)
+        snap_action = self._tool_action(
+            toolbar, "Bắt điểm", "snap", "F3", self.set_object_snap,
+            tip="Bắt điểm đối tượng (F3)", checkable=True,
+        )
+        snap_action.setChecked(True)
+        self._snap_action = snap_action
+        ortho_action = self._tool_action(
+            toolbar, "Trực giao", "ortho", "F8", self.set_ortho,
+            tip="Ràng buộc trực giao (F8)", checkable=True,
+        )
+        self._ortho_action = ortho_action
         toolbar.addSeparator()
-        validate_action = QAction("Kiểm tra", self)
-        validate_action.setShortcut(QKeySequence("F5"))
-        validate_action.triggered.connect(self.run_validation)
-        toolbar.addAction(validate_action)
-        align_left_action = QAction("Căn trái", self)
-        align_left_action.triggered.connect(lambda: self.align_selected("left"))
-        toolbar.addAction(align_left_action)
-        align_top_action = QAction("Căn trên", self)
-        align_top_action.triggered.connect(lambda: self.align_selected("top"))
-        toolbar.addAction(align_top_action)
-        auto_layout_action = QAction("Tự sắp xếp", self)
-        auto_layout_action.triggered.connect(self.auto_layout)
-        toolbar.addAction(auto_layout_action)
-        jig_action = QAction("JIG", self)
-        jig_action.triggered.connect(self.open_jig_dialog)
-        toolbar.addAction(jig_action)
+        self._tool_action(toolbar, "Kiểm tra", "validate", "F5", self.run_validation)
+        self._tool_action(
+            toolbar, "Căn trái", "align-left", None, lambda: self.align_selected("left")
+        )
+        self._tool_action(
+            toolbar, "Căn trên", "align-top", None, lambda: self.align_selected("top")
+        )
+        self._tool_action(toolbar, "Tự sắp xếp", "auto-layout", None, self.auto_layout)
+        self._tool_action(toolbar, "JIG", "jig", None, self.open_jig_dialog)
         toolbar.addSeparator()
-        export_png_action = QAction("Xuất PNG", self)
-        export_png_action.triggered.connect(self.export_png_dialog)
-        toolbar.addAction(export_png_action)
-        export_csv_action = QAction("Xuất CSV", self)
-        export_csv_action.triggered.connect(self.export_csv_dialog)
-        toolbar.addAction(export_csv_action)
+        self._tool_action(toolbar, "Xuất PNG", "export", None, self.export_png_dialog)
+        self._tool_action(toolbar, "Xuất CSV", "export", None, self.export_csv_dialog)
         toolbar.addSeparator()
         self._find_edit = QLineEdit()
         self._find_edit.setPlaceholderText("Tìm nút...")
         self._find_edit.setMaximumWidth(150)
         self._find_edit.returnPressed.connect(self.find_node)
         toolbar.addWidget(self._find_edit)
-        help_action = QAction("Trợ giúp", self)
-        help_action.setShortcut(QKeySequence("F1"))
-        help_action.triggered.connect(self.show_help)
-        toolbar.addAction(help_action)
-        for label, shortcut, handler in (
-            ("Bắt điểm đối tượng", "F3", lambda: self.set_object_snap(not self._object_snap)),
-            ("Lưới", "F7", lambda: self.set_grid_visible(not self._canvas.grid_visible())),
-            ("Trực giao", "F8", lambda: self.set_ortho(not self._ortho)),
-        ):
-            shortcut_action = QAction(label, self)
-            shortcut_action.setShortcut(QKeySequence(shortcut))
-            shortcut_action.triggered.connect(handler)
-            self.addAction(shortcut_action)
+        self._tool_action(toolbar, "Trợ giúp", "help", "F1", self.show_help)
 
     def _on_coords(self, x: float, y: float) -> None:
         self._coords_label.setText(f"x: {x:.1f} mm  y: {y:.1f} mm")
@@ -591,7 +588,7 @@ class MainWindow(QMainWindow):
         elif name == "MIRROR":
             self._start_command("MIRROR", "MI — Chọn điểm thứ nhất của trục:")
         elif name == "WIRE":
-            self._canvas.set_wire_mode(not self._canvas.wire_mode())
+            self.set_wire_mode(not self._canvas.wire_mode())
             self._status(
                 "Wire mode: BẬT — click pin → click pin" if self._canvas.wire_mode()
                 else "Wire mode: TẮT"
@@ -681,9 +678,17 @@ class MainWindow(QMainWindow):
             item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
         ]
 
+    def _movable_node_ids(self) -> list[str]:
+        """Return the selected node ids that are not locked (move/rotate/mirror)."""
+        return [
+            item.node_id
+            for item in self._scene().selectedItems()
+            if isinstance(item, NodeItem) and not item.is_locked()
+        ]
+
     def _command_move(self, base: tuple[float, float], dest: tuple[float, float]) -> None:
         """Move the selected nodes by the base->dest vector (undoable)."""
-        node_ids = self._selected_node_ids()
+        node_ids = self._movable_node_ids()
         if not node_ids:
             self._status("Chọn đối tượng trước khi di chuyển")
             return
@@ -743,7 +748,7 @@ class MainWindow(QMainWindow):
 
     def _command_rotate(self, angle_deg: float) -> None:
         """Rotate the selected nodes around the picked base point (undoable)."""
-        node_ids = self._selected_node_ids()
+        node_ids = self._movable_node_ids()
         if not node_ids or not self._command_points:
             self._status("Chọn đối tượng trước khi xoay")
             self._finish_command()
@@ -759,7 +764,7 @@ class MainWindow(QMainWindow):
 
     def _command_mirror(self, first: tuple[float, float], second: tuple[float, float]) -> None:
         """Mirror the selected nodes across the first->second axis (undoable)."""
-        node_ids = self._selected_node_ids()
+        node_ids = self._movable_node_ids()
         if not node_ids:
             self._status("Chọn đối tượng trước khi lật")
             return
@@ -773,7 +778,7 @@ class MainWindow(QMainWindow):
 
     def distribute_selected(self) -> None:
         """Spread 3+ selected nodes evenly along X between the outer two (undoable)."""
-        node_ids = self._selected_node_ids()
+        node_ids = self._movable_node_ids()
         if len(node_ids) < 3:
             self._status("Cần chọn ít nhất 3 nút để dàn đều")
             return
@@ -797,6 +802,15 @@ class MainWindow(QMainWindow):
         self.undo_stack.push(AlignNodesCommand(self, moves, "Dàn đều"))
         self._status(f"Đã dàn đều {len(moves)} nút")
 
+    def set_wire_mode(self, enabled: bool) -> None:
+        """Turn wire mode on/off and keep the toolbar toggle in sync."""
+        self._canvas.set_wire_mode(enabled)
+        action = getattr(self, "_wire_action", None)
+        if action is not None and action.isChecked() != enabled:
+            action.blockSignals(True)
+            action.setChecked(enabled)
+            action.blockSignals(False)
+
     def set_ortho(self, enabled: bool) -> None:
         """Turn the ortho constraint on/off (F8) and sync the status button."""
         self._ortho = enabled
@@ -805,6 +819,11 @@ class MainWindow(QMainWindow):
             button.blockSignals(True)
             button.setChecked(enabled)
             button.blockSignals(False)
+        action = getattr(self, "_ortho_action", None)
+        if action is not None and action.isChecked() != enabled:
+            action.blockSignals(True)
+            action.setChecked(enabled)
+            action.blockSignals(False)
         self._status(f"ORTHO: {'BẬT' if enabled else 'TẮT'}")
 
     def ortho(self) -> bool:
@@ -819,6 +838,11 @@ class MainWindow(QMainWindow):
             button.blockSignals(True)
             button.setChecked(enabled)
             button.blockSignals(False)
+        action = getattr(self, "_snap_action", None)
+        if action is not None and action.isChecked() != enabled:
+            action.blockSignals(True)
+            action.setChecked(enabled)
+            action.blockSignals(False)
         self._status(f"SNAP: {'BẬT' if enabled else 'TẮT'}")
 
     def object_snap(self) -> bool:
@@ -1202,14 +1226,23 @@ class MainWindow(QMainWindow):
         self.undo_stack.push(SetWireBendCommand(self, wire_id, old, mid_x))
 
     def delete_selection(self) -> None:
-        """Delete selected nodes and wires (undoable)."""
+        """Delete selected nodes and wires (undoable); locked nodes are kept."""
         node_ids = [
-            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+            item.node_id
+            for item in self._scene().selectedItems()
+            if isinstance(item, NodeItem) and not item.is_locked()
         ]
+        locked_count = sum(
+            1
+            for item in self._scene().selectedItems()
+            if isinstance(item, NodeItem) and item.is_locked()
+        )
         wire_ids = [
             item.wire_id for item in self._scene().selectedItems() if isinstance(item, WireItem)
         ]
         if not node_ids and not wire_ids:
+            if locked_count:
+                self._status(f"{locked_count} nút đang khoá — mở khoá trước khi xoá")
             return
         nodes = [
             (self.project.nodes[node_id], *self.layout_model.get(node_id))
@@ -1230,6 +1263,29 @@ class MainWindow(QMainWindow):
                     seen.add(wire.id)
         self.undo_stack.push(DeleteSelectionCommand(self, nodes, wires))
         self._status("Đã xoá đối tượng")
+
+    def set_node_locked(self, node_id: str, locked: bool) -> None:
+        """Apply a lock state to the node model and its item (undoable caller)."""
+        node = self.project.nodes.get(node_id)
+        if node is None:
+            return
+        node.locked = locked
+        item = self._node_items.get(node_id)
+        if item is not None:
+            item.set_locked(locked)
+
+    def toggle_lock_selected(self) -> None:
+        """Lock/unlock every selected node (one undoable command per node)."""
+        items = [item for item in self._scene().selectedItems() if isinstance(item, NodeItem)]
+        if not items:
+            self._status("Chọn nút trước khi khoá")
+            return
+        self.undo_stack.beginMacro("Khoá/mở khoá nút")
+        for item in items:
+            self.undo_stack.push(SetNodeLockedCommand(self, item.node_id, not item.is_locked()))
+        self.undo_stack.endMacro()
+        locked = sum(1 for item in items if item.is_locked())
+        self._status(f"Đã khoá {locked}/{len(items)} nút")
 
     def duplicate_selection(self) -> None:
         """Duplicate the first selected node at the nearest free spot (F4)."""
@@ -1365,9 +1421,19 @@ class MainWindow(QMainWindow):
         self._status(f"Đã dán {len(new_nodes)} nút, {len(new_wires)} dây")
 
     def run_validation(self) -> None:
-        """Run the data checks and fill the validation tab (F5)."""
+        """Run the data checks, fill the validation tab and mark error nodes (F5)."""
         issues = validate_project(self.project, self.validation_config)
         fill_validation_panel(self._validation_panel, issues)
+        error_nodes = {
+            issue.node_id for issue in issues if issue.severity == "ERROR" and issue.node_id
+        }
+        error_wires = {
+            issue.wire_id for issue in issues if issue.severity == "ERROR" and issue.wire_id
+        }
+        for node_id, item in self._node_items.items():
+            item.set_error(node_id in error_nodes)
+        for wire_id, wire_item in self._wire_items.items():
+            wire_item.set_error(wire_id in error_wires)
         errors = sum(1 for issue in issues if issue.severity == "ERROR")
         warnings = sum(1 for issue in issues if issue.severity == "WARNING")
         self._status(f"Kiểm tra: {errors} lỗi, {warnings} cảnh báo")
@@ -1553,6 +1619,8 @@ class MainWindow(QMainWindow):
             "F7: bật/tắt lưới (GRID)\n"
             "F8: ràng buộc trực giao (ORTHO)\n"
             "F1: trợ giúp\n"
+            "Home: Fit toàn bộ bản vẽ\n"
+            "Ctrl+L: khoá/mở khoá nút đang chọn\n"
             "Double-click CROSS_REF: nhảy sang sheet đích\n"
             "Command line: M, CO, RO, MI, W, E, U, RE, F, GR, OR, SN, AL, DI, VA, HE\n"
             "Enter (ô lệnh trống): lặp lệnh trước; Esc: huỷ lệnh\n"

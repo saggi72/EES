@@ -232,6 +232,24 @@ class PasteCommand(QUndoCommand):
             self._window.remove_node(node.id)
 
 
+class SetNodeLockedCommand(QUndoCommand):
+    """Lock or unlock a node (locked nodes cannot be moved or deleted)."""
+
+    def __init__(self, window: MainWindow, node_id: str, locked: bool) -> None:
+        super().__init__("Khoá nút" if locked else "Mở khoá nút")
+        self._window = window
+        self._node_id = node_id
+        self._locked = locked
+
+    def redo(self) -> None:
+        """Apply the lock state."""
+        self._window.set_node_locked(self._node_id, self._locked)
+
+    def undo(self) -> None:
+        """Restore the previous lock state."""
+        self._window.set_node_locked(self._node_id, not self._locked)
+
+
 class AlignNodesCommand(QUndoCommand):
     """Move several nodes at once (alignment, auto-layout)."""
 

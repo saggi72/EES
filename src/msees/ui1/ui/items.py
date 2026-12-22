@@ -23,6 +23,8 @@ from PyQt6.QtWidgets import (
 from msees.ui1.constants import (
     BEND_HANDLE_MM,
     COLOR_BEND_HANDLE,
+    COLOR_ERROR,
+    COLOR_LOCKED,
     COLOR_NODE_BORDER,
     COLOR_NODE_FILL,
     COLOR_NODE_HEADER,
@@ -81,7 +83,11 @@ class PinItem(QGraphicsEllipseItem):
 
 
 class NodeItem(QGraphicsItem):
-    """A schematic node block: header + pin rows, movable with grid snap."""
+    """A schematic node block: header + pin rows, movable with grid snap.
+
+    Visual states: selected (orange border), locked (grey border + padlock,
+    not movable), error (red border after validation).
+    """
 
     def __init__(
         self,
@@ -99,28 +105,59 @@ class NodeItem(QGraphicsItem):
         self._on_move_finished = on_move_finished
         self._on_double_clicked = on_double_clicked
         self._press_pos = QPointF(0.0, 0.0)
+        self._error = False
         self.pins: list[PinItem] = []
         for index, pin in enumerate(node.pins):
             pin_item = PinItem(node.id, pin.id, self)
             dx, dy = pin_offset(node, index)
             pin_item.setPos(dx, dy)
             self.pins.append(pin_item)
-        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not node.locked)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.setZValue(1)
+
+    def set_locked(self, locked: bool) -> None:
+        """Lock/unlock the node: locked nodes cannot be moved."""
+        self._node.locked = locked
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not locked)
+        self.update()
+
+    def set_error(self, error: bool) -> None:
+        """Mark the node as having a validation error (red border)."""
+        self._error = error
+        self.update()
+
+    def has_error(self) -> bool:
+        """Return True when the node is marked with a validation error."""
+        return self._error
+
+    def is_locked(self) -> bool:
+        """Return True when the node is locked."""
+        return self._node.locked
 
     def boundingRect(self) -> QRectF:
         """Return the item bounds including pin dots."""
         return QRectF(-PIN_RADIUS, 0.0, self._width + 2 * PIN_RADIUS, self._height)
 
     def paint(self, painter: QPainter | None, option: Any, widget: Any = None) -> None:
-        """Draw the node block, header band and pin rows."""
+        """Draw the node block, header band and pin rows (error/locked states)."""
         if painter is None:
             return
         selected = self.isSelected()
-        border = QColor(COLOR_SELECTED if selected else COLOR_NODE_BORDER)
-        painter.setPen(QPen(border, 0.5 if selected else 0.3))
+        if self._error:
+            border = QColor(COLOR_ERROR)
+            width = 0.8
+        elif selected:
+            border = QColor(COLOR_SELECTED)
+            width = 0.5
+        elif self._node.locked:
+            border = QColor(COLOR_LOCKED)
+            width = 0.5
+        else:
+            border = QColor(COLOR_NODE_BORDER)
+            width = 0.3
+        painter.setPen(QPen(border, width))
         painter.setBrush(QBrush(QColor(COLOR_NODE_FILL)))
         painter.drawRect(QRectF(0.0, 0.0, self._width, self._height))
         painter.setBrush(QBrush(QColor(COLOR_NODE_HEADER)))
@@ -165,6 +202,18 @@ class NodeItem(QGraphicsItem):
             painter.drawLine(QPointF(cx - 7, 3.0), QPointF(cx + 7, 3.0))
             painter.drawLine(QPointF(cx - 4, 5.5), QPointF(cx + 4, 5.5))
             painter.drawLine(QPointF(cx - 1.5, 8.0), QPointF(cx + 1.5, 8.0))
+        if self._node.locked:
+            self._draw_lock_badge(painter)
+
+    def _draw_lock_badge(self, painter: QPainter) -> None:
+        """Draw a small padlock at the bottom-right corner of a locked node."""
+        x = self._width - 9.0
+        y = self._height - 9.0
+        painter.setPen(QPen(QColor(COLOR_LOCKED), 0.8))
+        painter.setBrush(QBrush(QColor("#ffffff")))
+        painter.drawRect(QRectF(x, y + 3.0, 7.0, 5.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(QRectF(x + 1.5, y, 4.0, 5.0), 0, 180 * 16)
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: Any) -> Any:
         """Snap while moving; notify the window after the position changed."""
@@ -256,6 +305,7 @@ class WireItem(QGraphicsPathItem):
         self.wire_id = wire_id
         self._points: list[tuple[float, float]] = []
         self._bend_value: float | None = None
+        self._error = False
         self._on_bend_dragged: Callable[[str, float], None] | None = None
         self._on_bend_finished: Callable[[str, float, float | None], None] | None = None
         self._bend_before: float | None = None
@@ -292,6 +342,17 @@ class WireItem(QGraphicsPathItem):
     def set_bend_value(self, bend: float | None) -> None:
         """Remember the stored bend (None = default midpoint) for undo."""
         self._bend_value = bend
+
+    def set_error(self, error: bool) -> None:
+        """Mark the wire as having a validation error (red pen)."""
+        self._error = error
+        pen = QPen(QColor(COLOR_ERROR if error else COLOR_WIRE), WIRE_PEN_MM)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        self.setPen(pen)
+
+    def has_error(self) -> bool:
+        """Return True when the wire is marked with a validation error."""
+        return self._error
 
     def set_route(self, points: list[tuple[float, float]], label_text: str) -> None:
         """Set the polyline path, the label text/position and the bend handle."""
