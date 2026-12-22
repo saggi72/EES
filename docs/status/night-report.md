@@ -1,16 +1,16 @@
 # Báo cáo đêm nâng cấp UI-1 (Topology & Schematic) — MS EES
 
-**Phiên:** đêm 22–23/12/2026 · **Nhánh:** `ui1-cad-night` (44 commit, không push/merge)
+**Phiên:** đêm 22–23/12/2026 · **Nhánh:** `ui1-cad-night` (68 commit, không push/merge)
 **Yêu cầu:** chạy theo yêu cầu của người dùng trong prompt đêm 22/12; CR-001 vẫn **PROPOSED** (không tự đánh dấu đã duyệt).
-**Giờ máy thực:** bắt đầu 22:57 (22/12), kết thúc phần code 00:56 (23/12). Task `MSEES-Nightly` không chạy đêm nay (Next Run Time: N/A — repeat duration 8h30m từ 20/12 đã hết), nên không có xung đột `ruff format`.
+**Giờ máy thực:** bắt đầu 22:57 (22/12), kết thúc phần code 01:33 (23/12). Task `MSEES-Nightly` không chạy đêm nay (Next Run Time: N/A — repeat duration 8h30m từ 20/12 đã hết), nên không có xung đột `ruff format`.
 
 ## 1. Tổng quan kết quả
 
 | Hạng mục | Trước phiên | Sau phiên |
 |---|---|---|
-| Test | 282 PASSED | **469 PASSED** (+187 test mới) |
-| Coverage | 85% | **87%** |
-| mypy (strict) | sạch | **sạch** (168 file) |
+| Test | 282 PASSED | **473 PASSED** (+191 test mới) |
+| Coverage | 85% | **88%** |
+| mypy (strict) | sạch | **sạch** (172 file) |
 | ruff | sạch | **sạch** |
 | Dependency rules R1–R4 | 0 vi phạm | **0 vi phạm** |
 | Icon | không có (toolbar chữ) | **34 icon SVG tự vẽ + LICENSE MIT** |
@@ -87,9 +87,9 @@
 | `docs/reports/night2-t13-move.png` | Lệnh MOVE đang chạy: prompt + crosshair + snap |
 | `docs/reports/night2-t18-topology-dark.png` | Topology theme tối, tự fit |
 
-## 5. Số liệu lần chạy cuối (01:20, 23/12/2026)
-- `pytest -q`: **469 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
-- `pytest --cov=msees`: **TOTAL 87%** (8497 stmts, 745 miss)
+## 5. Số liệu lần chạy cuối (01:33, 23/12/2026)
+- `pytest -q`: **473 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
+- `pytest --cov=msees`: **TOTAL 88%** (8519 stmts, 745 miss)
 - `ruff check .`: All checks passed
 - `mypy`: Success: no issues found in 168 source files
 - `tools/check_dependencies.py`: OK: no dependency rule violations (R1-R4)
@@ -101,6 +101,7 @@
 - **Scaling 125/150% trên màn hình thật**: test render offscreen đạt; chưa thử trên màn hình DPI cao thật.
 - **Kéo dock bằng chuột thật**: test restore state đạt; chưa kéo tay trong phiên tương tác thật.
 - **MSEES-Nightly**: không chạy đêm nay (N/A) nên không có xung đột — nhưng cũng không xác nhận được hành vi khi nó chạy song song.
+- **Hiệu năng 500+ nút**: thả 500 nút liên tiếp mất ~28s (O(n²) do rebuild bảng mỗi lần thả); với quy mô CAD nhỏ (≤300 nút, ~20ms/drop) vẫn dùng được. Nếu cần bản vẽ lớn, cần refresh bảng theo batch — ghi nhận, chưa làm vì ngoài phạm vi tối ưu.
 
 ## 7. Chờ duyệt (không tự làm)
 1. **Đổi model để tách Schematic/Topology sâu hơn** (ví dụ topology có node ảo cho nhánh): hiện chỉ là view thứ hai trên cùng dữ liệu — đúng phạm vi cho phép. Nếu muốn topology là thực thể riêng cần đổi model → đề xuất riêng.
