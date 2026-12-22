@@ -2325,7 +2325,7 @@ class MainWindow(QMainWindow):
         # title block sits inside the frame, bottom-right corner; it shrinks
         # to fit smaller sheets (A4) while keeping its row layout
         block_width = min(self._title_block_item.WIDTH, width - 28.0)
-        block_height = min(self._title_block_item.HEIGHT, height / 2)
+        block_height = min(self._title_block_item.HEIGHT, height / 4)
         self._title_block_item.set_size(block_width, block_height)
         self._title_block_item.setPos(
             width - block_width - 14.0,

@@ -22,14 +22,17 @@ from msees.ui1.ui.window import MainWindow  # noqa: E402
 
 
 def seed_demo(window: MainWindow) -> None:
-    """Place node kinds, an inline connector pair and coloured wires for the demo."""
-    window.on_drop("ECU", 40.0, 60.0)
-    window.on_drop("CONNECTOR", 320.0, 60.0)
-    window.on_drop("CONNECTOR", 320.0, 160.0)
-    window.on_drop("SPLICE", 200.0, 220.0)
-    window.on_drop("FUSE", 40.0, 240.0)
-    window.on_drop("MASS", 320.0, 240.0)
-    window.on_drop("CROSS_REF", 200.0, 340.0)
+    """Place node kinds, an inline connector pair and coloured wires for the demo.
+
+    Coordinates stay inside the A3 frame drawing area (above the title block).
+    """
+    window.on_drop("ECU", 40.0, 20.0)
+    window.on_drop("CONNECTOR", 300.0, 20.0)
+    window.on_drop("CONNECTOR", 300.0, 80.0)
+    window.on_drop("SPLICE", 170.0, 80.0)
+    window.on_drop("FUSE", 40.0, 80.0)
+    window.on_drop("MASS", 300.0, 140.0)
+    window.on_drop("CROSS_REF", 170.0, 140.0)
     ecu, connector, connector2, splice, fuse, mass, _ = list(window.project.nodes)
     ecu_item = window.node_item(ecu)
     connector_item = window.node_item(connector)
@@ -73,6 +76,10 @@ def main(argv: list[str]) -> int:
         seed_demo(window)
     window.show()
     app.processEvents()
+    if "--demo" in argv:
+        # fit again after the viewport has its real size (seed_demo ran before show)
+        window.canvas.fit()
+        app.processEvents()
     if "--screenshot" in argv:
         index = argv.index("--screenshot")
         out = Path(argv[index + 1])
