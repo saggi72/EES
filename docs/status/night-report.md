@@ -8,8 +8,8 @@
 
 | Hạng mục | Trước phiên | Sau phiên |
 |---|---|---|
-| Test | 282 PASSED | **459 PASSED** (+177 test mới) |
-| Coverage | 85% | **88%** |
+| Test | 282 PASSED | **469 PASSED** (+187 test mới) |
+| Coverage | 85% | **87%** |
 | mypy (strict) | sạch | **sạch** (168 file) |
 | ruff | sạch | **sạch** |
 | Dependency rules R1–R4 | 0 vi phạm | **0 vi phạm** |
@@ -49,7 +49,7 @@
 ### P3 – Tổ chức bản vẽ
 - **Tab Schematic/Topology** (T7): cùng dữ liệu; Topology vẽ hộp nút + số nhánh + đường nối kèm chiều dài mm; tự fit khung nhìn (T18). Không đổi model.
 - **Layer** (T10): dock Layer với checkbox Hiện/Khoá; gán nút đang chọn sang layer (undoable, menu Sơ đồ); khoá layer chặn di chuyển/xoá mà không ghi đè cờ khoá nút; layer lưu trong JSON.
-- **Khung bản vẽ A3/A4** (T8): khung ngoài + vùng A–E/1–3 + khung tên góc phải-dưới (Dự án, Sheet, Tên bản vẽ, Sổ bản vẽ, Phiên bản, Ngày, Người vẽ); khổ giấy lưu theo từng sheet; v1/v2/v3 vẫn mở được.
+- **Khung bản vẽ A3/A4** (T8): khung ngoài + vùng A–E/1–3 + khung tên góc phải-dưới (Dự án, Sheet, Tên bản vẽ, Sổ bản vẽ, Phiên bản, Ngày, Người vẽ); khổ giấy lưu theo từng sheet; v1/v2/v3 vẫn mở được. Dialog sửa khung tên (T22): menu Sơ đồ → Thông tin khung tên, sửa tên sheet + 5 trường khung tên, canvas và tab sheet cập nhật theo.
 - **Nhiều trang** (T8, T17): tab sheet; dữ liệu tách biệt giữa các sheet; cross-ref double-click nhảy sang sheet đích.
 - **Điểm nối vs dây cắt nhau** (T7): chấm đặc tại điểm nối ≥3 dây; khe hở nhỏ tại giao cắt không nối.
 - **Nhãn không chồng** (T7): thuật toán tránh chồng nhãn dây tất định (đã kiểm feature-off: tắt tính năng thì test FAIL).
@@ -87,9 +87,9 @@
 | `docs/reports/night2-t13-move.png` | Lệnh MOVE đang chạy: prompt + crosshair + snap |
 | `docs/reports/night2-t18-topology-dark.png` | Topology theme tối, tự fit |
 
-## 5. Số liệu lần chạy cuối (01:10, 23/12/2026)
-- `pytest -q`: **459 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
-- `pytest --cov=msees`: **TOTAL 88%** (8439 stmts, 738 miss)
+## 5. Số liệu lần chạy cuối (01:20, 23/12/2026)
+- `pytest -q`: **469 passed**, 11 warnings (warnings từ ezdxf/pyparsing, không phải của dự án)
+- `pytest --cov=msees`: **TOTAL 87%** (8497 stmts, 745 miss)
 - `ruff check .`: All checks passed
 - `mypy`: Success: no issues found in 168 source files
 - `tools/check_dependencies.py`: OK: no dependency rule violations (R1-R4)
