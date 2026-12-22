@@ -60,6 +60,7 @@ class TopologyView(QGraphicsView):
         node_fill = "#37474f" if dark else TOPOLOGY_NODE_FILL
         border = "#90a4ae" if dark else TOPOLOGY_NODE_BORDER
         wire_colour = "#b0bec5" if dark else TOPOLOGY_WIRE
+        length_colour = "#64b5f6" if dark else TOPOLOGY_LENGTH
         degree: dict[str, int] = {node_id: 0 for node_id in project.nodes}
         for wire in project.wires.values():
             degree[wire.endpoint_a.node_id] = degree.get(wire.endpoint_a.node_id, 0) + 1
@@ -101,7 +102,7 @@ class TopologyView(QGraphicsView):
                 font = QFont("Segoe UI")
                 font.setPixelSize(8)
                 length_label.setFont(font)
-                length_label.setBrush(QBrush(QColor(TOPOLOGY_LENGTH)))
+                length_label.setBrush(QBrush(QColor(length_colour)))
                 mid_x = (start[0] + end[0]) / 2
                 mid_y = (start[1] + end[1]) / 2
                 length_label.setPos(mid_x + 2.0, mid_y - 10.0)
