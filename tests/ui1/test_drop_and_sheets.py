@@ -114,7 +114,12 @@ def test_rotate_command_with_real_clicks(qtbot, window: MainWindow) -> None:
     qtbot.wait(10)
     window.run_command("RO")
     centre = window.canvas.mapFromScene(QPointF(100.0, 20.0))
-    QTest.mouseClick(window.canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
+    QTest.mouseClick(
+        window.canvas.viewport(),
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        centre,
+    )
     # the angle is typed on the command line
     window.command_line.setText("90")
     window.command_line.returnPressed.emit()
