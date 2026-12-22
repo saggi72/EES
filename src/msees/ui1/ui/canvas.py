@@ -42,6 +42,8 @@ if TYPE_CHECKING:
 
 SNAP_MARKER_MM = 3.0
 SNAP_MARKER_COLOR = "#ff6f00"
+JUNCTION_DOT_MM = 1.6
+CROSSING_GAP_MM = 2.2
 
 
 class CanvasView(QGraphicsView):
@@ -77,6 +79,8 @@ class CanvasView(QGraphicsView):
         self._selecting = False
         self._select_start: QPointF | None = None
         self._select_current: QPointF | None = None
+        self._junction_points: list[tuple[float, float]] = []
+        self._crossing_points: list[tuple[float, float]] = []
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
 
@@ -161,11 +165,43 @@ class CanvasView(QGraphicsView):
                 str(row + 1),
             )
 
+    def set_overlay_points(
+        self,
+        junctions: list[tuple[float, float]],
+        crossings: list[tuple[float, float]],
+    ) -> None:
+        """Store junction dots and crossing gaps drawn in the foreground (P3)."""
+        self._junction_points = junctions
+        self._crossing_points = crossings
+        viewport = self.viewport()
+        if viewport is not None:
+            viewport.update()
+
+    def overlay_points(self) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+        """Return (junctions, crossings) currently drawn (tests)."""
+        return self._junction_points, self._crossing_points
+
+    def _draw_junction_overlay(self, painter: QPainter) -> None:
+        """Draw filled dots at junctions and background-coloured gaps at crossings."""
+        if self._junction_points:
+            pen = QPen(QColor(self._palette.text), 0.4)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.setBrush(QBrush(QColor(self._palette.text)))
+            for x, y in self._junction_points:
+                painter.drawEllipse(QPointF(x, y), JUNCTION_DOT_MM, JUNCTION_DOT_MM)
+        if self._crossing_points:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(self._palette.background)))
+            for x, y in self._crossing_points:
+                painter.drawEllipse(QPointF(x, y), CROSSING_GAP_MM, CROSSING_GAP_MM)
+
     def drawForeground(self, painter: QPainter | None, rect: Any) -> None:
-        """Draw the CAD crosshair and the object-snap marker at the cursor."""
+        """Draw the CAD crosshair, the object-snap marker and the wire overlay."""
         super().drawForeground(painter, rect)
         if painter is None:
             return
+        self._draw_junction_overlay(painter)
         if self._cursor_scene_pos is not None:
             pen = QPen(QColor(self._palette.crosshair))
             pen.setCosmetic(True)

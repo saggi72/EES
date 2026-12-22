@@ -385,6 +385,22 @@ class WireItem(QGraphicsPathItem):
             self._handle.setPos(points[1][0], (points[1][1] + points[2][1]) / 2)
         self._handle.setVisible(self.isSelected() and len(points) >= 3)
 
+    def label_rect(self) -> QRectF:
+        """Return an estimated label rect in scene coordinates (overlap check).
+
+        The estimate (4.5 mm per character, 10 mm tall) is used instead of the
+        real text metrics so the anti-overlap pass is deterministic even when
+        no font is available (offscreen tests).
+        """
+        text = self._label.text()
+        pos = self._label.scenePos()
+        return QRectF(pos.x(), pos.y(), max(len(text) * 4.5, 10.0), 10.0)
+
+    def nudge_label(self, dy: float) -> None:
+        """Shift the label vertically by *dy* mm (anti-overlap pass)."""
+        pos = self._label.pos()
+        self._label.setPos(pos.x(), pos.y() + dy)
+
     def bend_handle(self) -> QGraphicsRectItem:
         """Return the bend handle item (tests)."""
         return self._handle

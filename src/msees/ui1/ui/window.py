@@ -118,6 +118,7 @@ from msees.ui1.ui.panels import (
     row_for_id,
 )
 from msees.ui1.ui.theme import canvas_palette, qss_for
+from msees.ui1.ui.topology_view import TopologyView
 
 
 class MainWindow(QMainWindow):
@@ -192,12 +193,18 @@ class MainWindow(QMainWindow):
         self._sheet_tabs.setDrawBase(False)
         self._sheet_tabs.currentChanged.connect(self.switch_sheet)
         self._sheet_tabs.addTab("Sheet-01")
+        self._topology_view = TopologyView()
+        self._view_tabs = QTabWidget()
+        self._view_tabs.setDocumentMode(True)
+        self._view_tabs.addTab(self._canvas, "Schematic")
+        self._view_tabs.addTab(self._topology_view, "Topology")
+        self._view_tabs.currentChanged.connect(self._on_view_tab_changed)
         canvas_container = QWidget()
         canvas_layout = QVBoxLayout(canvas_container)
         canvas_layout.setContentsMargins(0, 0, 0, 0)
         canvas_layout.setSpacing(0)
         canvas_layout.addWidget(self._sheet_tabs)
-        canvas_layout.addWidget(self._canvas)
+        canvas_layout.addWidget(self._view_tabs)
         top = QSplitter(Qt.Orientation.Horizontal)
         top.addWidget(self._palette)
         top.addWidget(canvas_container)
@@ -1198,6 +1205,84 @@ class MainWindow(QMainWindow):
             f"{len(self.project.nodes)} nút · {len(self.project.wires)} dây · {total_length:.0f} mm"
         )
         self._update_title_block()
+        self._refresh_topology()
+
+    def _refresh_topology(self) -> None:
+        """Rebuild the topology tab when it is the visible view."""
+        if self._view_tabs.currentWidget() is self._topology_view:
+            self._topology_view.refresh(self.project, self.layout_model)
+        self._avoid_label_overlap()
+        self._refresh_junction_overlay()
+
+    def _avoid_label_overlap(self) -> None:
+        """Nudge wire labels down until no two labels overlap (P3)."""
+        placed: list[QRectF] = []
+        for wire_item in self._wire_items.values():
+            rect = wire_item.label_rect()
+            if rect.isEmpty():
+                continue
+            attempts = 0
+            while any(rect.intersects(other) for other in placed) and attempts < 8:
+                wire_item.nudge_label(6.0)
+                rect = wire_item.label_rect()
+                attempts += 1
+            placed.append(rect)
+
+    def junction_points(self) -> list[tuple[float, float]]:
+        """Return pin positions where two or more wires meet (connection dots)."""
+        usage: dict[tuple[str, str], int] = {}
+        for wire in self.project.wires.values():
+            for endpoint in (wire.endpoint_a, wire.endpoint_b):
+                key = (endpoint.node_id, endpoint.pin_id)
+                usage[key] = usage.get(key, 0) + 1
+        points: list[tuple[float, float]] = []
+        for (node_id, pin_id), count in usage.items():
+            if count < 2:
+                continue
+            pos = self._pin_scene_pos(Endpoint(node_id, pin_id))
+            if pos is not None:
+                points.append(pos)
+        return points
+
+    def crossing_points(self) -> list[tuple[float, float]]:
+        """Return wire-route intersections that are not junctions (crossings)."""
+        routes: list[list[tuple[float, float]]] = []
+        for wire in self.project.wires.values():
+            start = self._pin_scene_pos(wire.endpoint_a)
+            end = self._pin_scene_pos(wire.endpoint_b)
+            if start is None or end is None:
+                continue
+            routes.append(route_points(start, end, self.wire_bends.get(wire.id)))
+        junctions = self.junction_points()
+        crossings: list[tuple[float, float]] = []
+        for index, first in enumerate(routes):
+            for second in routes[index + 1 :]:
+                for point in polyline_intersections(first, second):
+                    if any(
+                        abs(point[0] - jx) < 1.0 and abs(point[1] - jy) < 1.0
+                        for jx, jy in junctions
+                    ):
+                        continue
+                    crossings.append(point)
+        return crossings
+
+    def _refresh_junction_overlay(self) -> None:
+        """Push junction/crossing points to the canvas overlay."""
+        self._canvas.set_overlay_points(self.junction_points(), self.crossing_points())
+
+    def _on_view_tab_changed(self, index: int) -> None:
+        """Refresh the topology graph when the user switches to it."""
+        if self._view_tabs.widget(index) is self._topology_view:
+            self._topology_view.refresh(self.project, self.layout_model)
+            self._topology_view.fit()
+
+    def show_topology(self) -> None:
+        """Switch to the Topology tab (tests/menu)."""
+        self._view_tabs.setCurrentWidget(self._topology_view)
+
+    def show_schematic(self) -> None:
+        """Switch to the Schematic tab (tests/menu)."""
+        self._view_tabs.setCurrentWidget(self._canvas)
 
     # -------------------------------------------------------------- actions
     def on_drop(self, kind: str, x: float, y: float) -> None:
@@ -1969,6 +2054,7 @@ class MainWindow(QMainWindow):
         for action, icon_name in self._icon_actions:
             action.setIcon(icon(icon_name, theme))
         self._palette.set_theme(theme)
+        self._topology_view.set_theme(theme)
         actions = getattr(self, "_theme_actions", {})
         for name, action in actions.items():
             action.blockSignals(True)
