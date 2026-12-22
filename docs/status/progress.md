@@ -136,3 +136,4 @@
 | 2026-12-23 01:50 | Đêm 2 T20b: undo xoá dây phục hồi cả điểm uốn; 1 test hồi quy thêm (459 tổng), coverage 88% | PASSED | `tests/ui1/test_delete_pair_undo.py` |
 | 2026-12-23 02:00 | Đêm 2 T21: mở/lưu file lỗi (thiếu file, JSON hỏng, version lạ, đường dẫn lưu sai) báo trên status bar thay vì crash; 5 test mới (464 tổng), coverage 88% | PASSED | `tests/ui1/test_file_robustness.py` |
 | 2026-12-23 02:10 | Đêm 2 T22: dialog sửa khung tên (tên sheet, tên bản vẽ, số bản vẽ, phiên bản, người vẽ, ngày), menu Sơ đồ → Thông tin khung tên, canvas + tab sheet cập nhật theo; 5 test mới (469 tổng), coverage 87% | PASSED | `tests/ui1/test_title_block_dialog.py` |
+| 2026-12-23 02:25 | Đêm 2 T24: giới hạn zoom 0.05x–50x (lăn chuột và nút dùng chung _apply_zoom); 4 test mới (473 tổng), coverage 88% | PASSED | `tests/ui1/test_zoom_limits.py` |
