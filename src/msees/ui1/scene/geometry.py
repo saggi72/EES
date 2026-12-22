@@ -7,6 +7,8 @@ searches outward for the nearest free position.
 
 from __future__ import annotations
 
+import math
+
 from msees.ui1.constants import (
     CHAR_W,
     DROP_MARGIN,
@@ -71,6 +73,34 @@ def _overlaps(
         ):
             return True
     return False
+
+
+def rotate_point(
+    x: float, y: float, cx: float, cy: float, angle_deg: float
+) -> tuple[float, float]:
+    """Rotate (x, y) around (cx, cy) by *angle_deg* degrees (CCW positive)."""
+    angle = math.radians(angle_deg)
+    dx = x - cx
+    dy = y - cy
+    return (
+        cx + dx * math.cos(angle) - dy * math.sin(angle),
+        cy + dx * math.sin(angle) + dy * math.cos(angle),
+    )
+
+
+def mirror_point(
+    x: float, y: float, x1: float, y1: float, x2: float, y2: float
+) -> tuple[float, float]:
+    """Reflect (x, y) across the line through (x1, y1)-(x2, y2)."""
+    dx = x2 - x1
+    dy = y2 - y1
+    length_sq = dx * dx + dy * dy
+    if length_sq == 0.0:
+        return x, y
+    t = ((x - x1) * dx + (y - y1) * dy) / length_sq
+    proj_x = x1 + t * dx
+    proj_y = y1 + t * dy
+    return 2 * proj_x - x, 2 * proj_y - y
 
 
 def find_free_position(

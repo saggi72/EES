@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
     QDockWidget,
     QFileDialog,
     QGraphicsScene,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -81,12 +82,13 @@ from msees.ui1.io.label_config import (
 from msees.ui1.io.netlist_io import export_netlist
 from msees.ui1.io.pdf_io import export_book_pdf
 from msees.ui1.io.project_io import load_book, save_book
-from msees.ui1.scene.geometry import find_free_position, node_size
+from msees.ui1.scene.geometry import find_free_position, mirror_point, node_size, rotate_point
 from msees.ui1.scene.layout import LayoutModel
 from msees.ui1.scene.layout_engine import compute_auto_layout
 from msees.ui1.scene.routes import route_points, wire_length
 from msees.ui1.ui.canvas import CanvasView
 from msees.ui1.ui.column_mapping_dialog import ColumnMappingDialog
+from msees.ui1.ui.command_line import CommandLine, parse_command, parse_number, parse_point
 from msees.ui1.ui.connector_pair_dialog import ConnectorPairDialog
 from msees.ui1.ui.cross_ref_dialog import CrossRefDialog
 from msees.ui1.ui.files_window import FilesWindow
@@ -129,6 +131,11 @@ class MainWindow(QMainWindow):
         self._registry.add("Sheet-01", ROLE_SCHEMATIC, ".msees")
         self._clipboard: tuple[list[tuple[Node, tuple[float, float]]], list[Wire]] | None = None
         self._pinned_nodes: set[str] = set()
+        self._active_command: str | None = None
+        self._command_points: list[tuple[float, float]] = []
+        self._last_command = ""
+        self._ortho = False
+        self._object_snap = True
         self.book = ProjectBook()
         self.book.sheets.append(
             Sheet(
@@ -184,9 +191,20 @@ class MainWindow(QMainWindow):
         top.addWidget(canvas_container)
         top.addWidget(self._properties)
         top.setStretchFactor(1, 1)
+        self._command_prompt = QLabel("Lệnh:")
+        self._command_prompt.setMinimumWidth(70)
+        self._command_line = CommandLine()
+        self._command_line.command_entered.connect(self.run_command)
+        command_bar = QWidget()
+        command_layout = QHBoxLayout(command_bar)
+        command_layout.setContentsMargins(4, 2, 4, 2)
+        command_layout.setSpacing(6)
+        command_layout.addWidget(self._command_prompt)
+        command_layout.addWidget(self._command_line, 1)
         central = QSplitter(Qt.Orientation.Vertical)
         central.addWidget(top)
         central.addWidget(tables)
+        central.addWidget(command_bar)
         central.setStretchFactor(0, 1)
         self.setCentralWidget(central)
         self._build_menu_bar()
@@ -196,9 +214,20 @@ class MainWindow(QMainWindow):
         self._zoom_label = QLabel("Zoom: 250%")
         bar = self.statusBar()
         if bar is not None:
+            self._snap_button = self._status_toggle(
+                "SNAP", self.set_object_snap, "Bắt điểm đối tượng (F3)"
+            )
+            self._grid_button = self._status_toggle("GRID", self.set_grid_visible, "Lưới (F7)")
+            self._ortho_button = self._status_toggle(
+                "ORTHO", self.set_ortho, "Trực giao (F8)", checked=False
+            )
+            bar.addPermanentWidget(self._snap_button)
+            bar.addPermanentWidget(self._grid_button)
+            bar.addPermanentWidget(self._ortho_button)
             bar.addPermanentWidget(self._stats_label)
             bar.addPermanentWidget(self._zoom_label)
             bar.addPermanentWidget(self._coords_label)
+        self._canvas.point_picked.connect(self._on_point_picked)
         self._canvas.zoom_changed.connect(self._on_zoom_changed)
         self._status(
             "Sẵn sàng — kéo nút từ palette vào canvas; "
@@ -390,7 +419,9 @@ class MainWindow(QMainWindow):
         grid_action = QAction("Lưới", self)
         grid_action.setCheckable(True)
         grid_action.setChecked(True)
-        grid_action.toggled.connect(self._canvas.set_grid_visible)
+        grid_action.setToolTip("Bật/tắt lưới mm (F7)")
+        grid_action.toggled.connect(self.set_grid_visible)
+        self._grid_action = grid_action
         toolbar.addAction(grid_action)
         toolbar.addSeparator()
         validate_action = QAction("Kiểm tra", self)
@@ -426,6 +457,15 @@ class MainWindow(QMainWindow):
         help_action.setShortcut(QKeySequence("F1"))
         help_action.triggered.connect(self.show_help)
         toolbar.addAction(help_action)
+        for label, shortcut, handler in (
+            ("Bắt điểm đối tượng", "F3", lambda: self.set_object_snap(not self._object_snap)),
+            ("Lưới", "F7", lambda: self.set_grid_visible(not self._canvas.grid_visible())),
+            ("Trực giao", "F8", lambda: self.set_ortho(not self._ortho)),
+        ):
+            shortcut_action = QAction(label, self)
+            shortcut_action.setShortcut(QKeySequence(shortcut))
+            shortcut_action.triggered.connect(handler)
+            self.addAction(shortcut_action)
 
     def _on_coords(self, x: float, y: float) -> None:
         self._coords_label.setText(f"x: {x:.1f} mm  y: {y:.1f} mm")
@@ -453,6 +493,341 @@ class MainWindow(QMainWindow):
         bar = self.statusBar()
         if bar is not None:
             bar.showMessage(message)
+
+    def _status_toggle(
+        self, text: str, handler: Any, tooltip: str, checked: bool = True
+    ) -> QToolButton:
+        """Build a checkable status-bar toggle button wired to *handler*."""
+        button = QToolButton()
+        button.setText(text)
+        button.setCheckable(True)
+        button.setChecked(checked)
+        button.setToolTip(tooltip)
+        button.setStyleSheet(
+            "QToolButton { border: 1px solid #b0bec5; border-radius: 3px;"
+            " padding: 1px 6px; color: #78909c; background: #eceff1; }"
+            "QToolButton:checked { color: #ffffff; background: #1565c0;"
+            " border-color: #0d47a1; font-weight: bold; }"
+            "QToolButton:hover { border-color: #1565c0; }"
+        )
+        button.toggled.connect(handler)
+        return button
+
+    # ---------------------------------------------------------- command line
+    def command_active(self) -> bool:
+        """Return True while a command waits for input (canvas picks points)."""
+        return self._active_command is not None
+
+    def run_command(self, text: str) -> None:
+        """Handle one command-line entry (alias, point, angle or repeat)."""
+        stripped = text.strip()
+        if not stripped:
+            if self._active_command is not None:
+                return
+            if self._last_command:
+                self.run_command(self._last_command)
+            return
+        if self._active_command is not None:
+            if self._feed_active_command(stripped):
+                return
+            self.cancel_command()
+        parsed = parse_command(stripped)
+        if parsed is None:
+            self._status(f"Lệnh không hợp lệ: {stripped} (F1 để xem trợ giúp)")
+            return
+        name, args = parsed
+        self._last_command = stripped
+        self._dispatch_command(name, args)
+
+    def _feed_active_command(self, text: str) -> bool:
+        """Feed typed input (point/angle) to the running command; False if invalid."""
+        command = self._active_command
+        if command in ("MOVE", "COPY", "MIRROR"):
+            point = parse_point(text)
+            if point is None:
+                return False
+            x, y, relative = point
+            if relative and self._command_points:
+                base_x, base_y = self._command_points[-1]
+                x, y = base_x + x, base_y + y
+            self._on_point_picked(x, y)
+            return True
+        if command == "ROTATE":
+            if not self._command_points:
+                point = parse_point(text)
+                if point is None:
+                    return False
+                x, y, relative = point
+                if relative and self._command_points:
+                    base_x, base_y = self._command_points[-1]
+                    x, y = base_x + x, base_y + y
+                self._on_point_picked(x, y)
+                return True
+            angle = parse_number(text)
+            if angle is None:
+                return False
+            self._command_rotate(angle)
+            return True
+        return False
+
+    def _dispatch_command(self, name: str, args: list[str]) -> None:
+        """Run a canonical command (aliases already resolved)."""
+        if name == "MOVE":
+            self._start_command("MOVE", "M — Chọn điểm gốc:")
+        elif name == "COPY":
+            self._start_command("COPY", "CO — Chọn điểm gốc:")
+        elif name == "ROTATE":
+            self._start_command("ROTATE", "RO — Chọn tâm xoay:")
+        elif name == "MIRROR":
+            self._start_command("MIRROR", "MI — Chọn điểm thứ nhất của trục:")
+        elif name == "WIRE":
+            self._canvas.set_wire_mode(not self._canvas.wire_mode())
+            self._status(
+                "Wire mode: BẬT — click pin → click pin" if self._canvas.wire_mode()
+                else "Wire mode: TẮT"
+            )
+        elif name == "ERASE":
+            self.delete_selection()
+        elif name == "UNDO":
+            self.undo_stack.undo()
+        elif name == "REDO":
+            self.undo_stack.redo()
+        elif name == "FIT":
+            self._canvas.fit()
+        elif name == "GRID":
+            self.set_grid_visible(not self._canvas.grid_visible())
+        elif name == "ORTHO":
+            self.set_ortho(not self._ortho)
+        elif name == "SNAP":
+            self.set_object_snap(not self._object_snap)
+        elif name == "ALIGN":
+            self.align_selected("left")
+        elif name == "DISTRIBUTE":
+            self.distribute_selected()
+        elif name == "VALIDATE":
+            self.run_validation()
+        elif name == "HELP":
+            self.show_help()
+
+    def _start_command(self, name: str, prompt: str) -> None:
+        """Begin a multi-step command and show its first prompt."""
+        self._active_command = name
+        self._command_points = []
+        self._command_prompt.setText(prompt)
+        self._status(prompt)
+        self._canvas.setFocus()
+
+    def _finish_command(self) -> None:
+        """End the running command and reset the prompt."""
+        self._active_command = None
+        self._command_points = []
+        self._command_prompt.setText("Lệnh:")
+
+    def cancel_command(self) -> None:
+        """Esc: cancel the running command (no-op when idle)."""
+        if self._active_command is None:
+            return
+        self._status(f"Đã huỷ {self._active_command}")
+        self._finish_command()
+
+    def _on_point_picked(self, x: float, y: float) -> None:
+        """Feed a picked point (mouse or typed) to the running command."""
+        if self._active_command is None:
+            return
+        if self._ortho and self._command_points:
+            prev_x, prev_y = self._command_points[-1]
+            if abs(x - prev_x) >= abs(y - prev_y):
+                y = prev_y
+            else:
+                x = prev_x
+        self._command_points.append((x, y))
+        command = self._active_command
+        if command in ("MOVE", "COPY"):
+            if len(self._command_points) == 1:
+                self._command_prompt.setText(f"{command} — Chọn điểm đích:")
+                self._status(f"{command} — Chọn điểm đích:")
+            else:
+                base, dest = self._command_points[0], self._command_points[1]
+                if command == "MOVE":
+                    self._command_move(base, dest)
+                else:
+                    self._command_copy(base, dest)
+                self._finish_command()
+        elif command == "ROTATE":
+            if len(self._command_points) == 1:
+                self._command_prompt.setText("RO — Nhập góc xoay (độ):")
+                self._status("RO — Nhập góc xoay (độ), ví dụ 90")
+        elif command == "MIRROR":
+            if len(self._command_points) == 1:
+                self._command_prompt.setText("MI — Chọn điểm thứ hai của trục:")
+                self._status("MI — Chọn điểm thứ hai của trục:")
+            else:
+                self._command_mirror(self._command_points[0], self._command_points[1])
+                self._finish_command()
+
+    def _selected_node_ids(self) -> list[str]:
+        """Return the ids of the selected node items."""
+        return [
+            item.node_id for item in self._scene().selectedItems() if isinstance(item, NodeItem)
+        ]
+
+    def _command_move(self, base: tuple[float, float], dest: tuple[float, float]) -> None:
+        """Move the selected nodes by the base->dest vector (undoable)."""
+        node_ids = self._selected_node_ids()
+        if not node_ids:
+            self._status("Chọn đối tượng trước khi di chuyển")
+            return
+        dx = dest[0] - base[0]
+        dy = dest[1] - base[1]
+        moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+        for node_id in node_ids:
+            old = self.layout_model.get(node_id)
+            moves.append((node_id, old, (old[0] + dx, old[1] + dy)))
+        self.undo_stack.push(AlignNodesCommand(self, moves, "Di chuyển"))
+        self._status(f"Đã di chuyển {len(moves)} nút")
+
+    def _command_copy(self, base: tuple[float, float], dest: tuple[float, float]) -> None:
+        """Copy the selected nodes (and wires between them) by base->dest (undoable)."""
+        node_ids = self._selected_node_ids()
+        if not node_ids:
+            self._status("Chọn đối tượng trước khi sao chép")
+            return
+        dx = dest[0] - base[0]
+        dy = dest[1] - base[1]
+        id_map: dict[str, str] = {}
+        pin_map: dict[str, str] = {}
+        new_nodes: list[tuple[Node, float, float]] = []
+        for node_id in node_ids:
+            node = self.project.nodes.get(node_id)
+            if node is None:
+                continue
+            clone = Node(id=new_id(), kind=node.kind, name=f"{node.name} (copy)", pins=[])
+            id_map[node.id] = clone.id
+            for pin in node.pins:
+                new_pin = Pin(id=new_id(), code=pin.code, signal_name=pin.signal_name)
+                pin_map[pin.id] = new_pin.id
+                clone.pins.append(new_pin)
+            x, y = self.layout_model.get(node_id)
+            new_nodes.append((clone, x + dx, y + dy))
+        new_wires: list[Wire] = []
+        for wire in self.project.wires.values():
+            if wire.endpoint_a.node_id in id_map and wire.endpoint_b.node_id in id_map:
+                new_wires.append(
+                    Wire(
+                        id=new_id(),
+                        endpoint_a=Endpoint(
+                            id_map[wire.endpoint_a.node_id], pin_map[wire.endpoint_a.pin_id]
+                        ),
+                        endpoint_b=Endpoint(
+                            id_map[wire.endpoint_b.node_id], pin_map[wire.endpoint_b.pin_id]
+                        ),
+                        wire_number=wire.wire_number,
+                        segment_ref=wire.segment_ref,
+                        cross_section=wire.cross_section,
+                        color=wire.color,
+                        wire_type=wire.wire_type,
+                    )
+                )
+        self.undo_stack.push(PasteCommand(self, new_nodes, new_wires))
+        self._status(f"Đã sao chép {len(new_nodes)} nút, {len(new_wires)} dây")
+
+    def _command_rotate(self, angle_deg: float) -> None:
+        """Rotate the selected nodes around the picked base point (undoable)."""
+        node_ids = self._selected_node_ids()
+        if not node_ids or not self._command_points:
+            self._status("Chọn đối tượng trước khi xoay")
+            self._finish_command()
+            return
+        cx, cy = self._command_points[0]
+        moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+        for node_id in node_ids:
+            old = self.layout_model.get(node_id)
+            new_x, new_y = rotate_point(old[0], old[1], cx, cy, angle_deg)
+            moves.append((node_id, old, (round(new_x, 1), round(new_y, 1))))
+        self.undo_stack.push(AlignNodesCommand(self, moves, "Xoay"))
+        self._status(f"Đã xoay {len(moves)} nút {angle_deg:g}°")
+
+    def _command_mirror(self, first: tuple[float, float], second: tuple[float, float]) -> None:
+        """Mirror the selected nodes across the first->second axis (undoable)."""
+        node_ids = self._selected_node_ids()
+        if not node_ids:
+            self._status("Chọn đối tượng trước khi lật")
+            return
+        moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+        for node_id in node_ids:
+            old = self.layout_model.get(node_id)
+            new_x, new_y = mirror_point(old[0], old[1], first[0], first[1], second[0], second[1])
+            moves.append((node_id, old, (round(new_x, 1), round(new_y, 1))))
+        self.undo_stack.push(AlignNodesCommand(self, moves, "Lật"))
+        self._status(f"Đã lật {len(moves)} nút")
+
+    def distribute_selected(self) -> None:
+        """Spread 3+ selected nodes evenly along X between the outer two (undoable)."""
+        node_ids = self._selected_node_ids()
+        if len(node_ids) < 3:
+            self._status("Cần chọn ít nhất 3 nút để dàn đều")
+            return
+        positions = sorted(
+            ((node_id, self.layout_model.get(node_id)) for node_id in node_ids),
+            key=lambda item: item[1][0],
+        )
+        first_x = positions[0][1][0]
+        last_x = positions[-1][1][0]
+        step = (last_x - first_x) / (len(positions) - 1)
+        moves: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+        for index, (node_id, old) in enumerate(positions):
+            if index == 0 or index == len(positions) - 1:
+                continue
+            new = (round(first_x + step * index, 1), old[1])
+            if new != old:
+                moves.append((node_id, old, new))
+        if not moves:
+            self._status("Dàn đều: các nút đã đều nhau")
+            return
+        self.undo_stack.push(AlignNodesCommand(self, moves, "Dàn đều"))
+        self._status(f"Đã dàn đều {len(moves)} nút")
+
+    def set_ortho(self, enabled: bool) -> None:
+        """Turn the ortho constraint on/off (F8) and sync the status button."""
+        self._ortho = enabled
+        button = getattr(self, "_ortho_button", None)
+        if button is not None and button.isChecked() != enabled:
+            button.blockSignals(True)
+            button.setChecked(enabled)
+            button.blockSignals(False)
+        self._status(f"ORTHO: {'BẬT' if enabled else 'TẮT'}")
+
+    def ortho(self) -> bool:
+        """Return True when the ortho constraint is active."""
+        return self._ortho
+
+    def set_object_snap(self, enabled: bool) -> None:
+        """Turn object snap on/off (F3) and sync the status button."""
+        self._object_snap = enabled
+        button = getattr(self, "_snap_button", None)
+        if button is not None and button.isChecked() != enabled:
+            button.blockSignals(True)
+            button.setChecked(enabled)
+            button.blockSignals(False)
+        self._status(f"SNAP: {'BẬT' if enabled else 'TẮT'}")
+
+    def object_snap(self) -> bool:
+        """Return True when object snap is active."""
+        return self._object_snap
+
+    def set_grid_visible(self, visible: bool) -> None:
+        """Show/hide the grid and keep the toolbar action and status button in sync."""
+        self._canvas.set_grid_visible(visible)
+        action = getattr(self, "_grid_action", None)
+        if action is not None and action.isChecked() != visible:
+            action.blockSignals(True)
+            action.setChecked(visible)
+            action.blockSignals(False)
+        button = getattr(self, "_grid_button", None)
+        if button is not None and button.isChecked() != visible:
+            button.blockSignals(True)
+            button.setChecked(visible)
+            button.blockSignals(False)
 
     # ------------------------------------------------------------- model ops
     def insert_node(self, node: Node, x: float, y: float) -> None:
@@ -1098,9 +1473,15 @@ class MainWindow(QMainWindow):
             "Ctrl+D: nhân đôi\n"
             "Delete: xoá\n"
             "Ctrl+Z / Ctrl+Y: undo / redo\n"
+            "F3: bắt điểm đối tượng (SNAP)\n"
             "F5: kiểm tra dữ liệu\n"
+            "F7: bật/tắt lưới (GRID)\n"
+            "F8: ràng buộc trực giao (ORTHO)\n"
             "F1: trợ giúp\n"
-            "Double-click CROSS_REF: nhảy sang sheet đích"
+            "Double-click CROSS_REF: nhảy sang sheet đích\n"
+            "Command line: M, CO, RO, MI, W, E, U, RE, F, GR, OR, SN, AL, DI, VA, HE\n"
+            "Enter (ô lệnh trống): lặp lệnh trước; Esc: huỷ lệnh\n"
+            "Nhập toạ độ: 100,50 (tuyệt đối) hoặc @50,0 (tương đối)\n"
         )
 
     def show_help(self) -> None:
@@ -1643,6 +2024,35 @@ class MainWindow(QMainWindow):
     def find_edit(self) -> QLineEdit:
         """Return the find box (tests)."""
         return self._find_edit
+
+    @property
+    def command_line(self) -> CommandLine:
+        """Return the command line widget (tests)."""
+        return self._command_line
+
+    @property
+    def command_prompt(self) -> QLabel:
+        """Return the command prompt label (tests)."""
+        return self._command_prompt
+
+    @property
+    def snap_button(self) -> QToolButton:
+        """Return the SNAP status button (tests)."""
+        return self._snap_button
+
+    @property
+    def grid_button(self) -> QToolButton:
+        """Return the GRID status button (tests)."""
+        return self._grid_button
+
+    @property
+    def ortho_button(self) -> QToolButton:
+        """Return the ORTHO status button (tests)."""
+        return self._ortho_button
+
+    def active_command(self) -> str | None:
+        """Return the running command name (tests)."""
+        return self._active_command
 
     def node_items(self) -> list[NodeItem]:
         """Return every node item on the canvas (tests)."""

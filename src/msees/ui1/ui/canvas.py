@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import QGraphicsLineItem, QGraphicsScene, QGraphicsView
 
 from msees.ui1.constants import (
     COLOR_BG,
+    COLOR_CROSSHAIR,
     COLOR_GRID,
     COLOR_WIRE,
     COLOR_ZONE_TEXT,
@@ -47,6 +48,7 @@ class CanvasView(QGraphicsView):
     node_dropped = pyqtSignal(str, float, float, arguments=["kind", "x", "y"])
     coords_changed = pyqtSignal(float, float, arguments=["x", "y"])
     zoom_changed = pyqtSignal(float, arguments=["scale"])
+    point_picked = pyqtSignal(float, float, arguments=["x", "y"])
 
     def __init__(self, window: MainWindow) -> None:
         super().__init__()
@@ -67,7 +69,9 @@ class CanvasView(QGraphicsView):
         self._space_held = False
         self._wire_dragging = False
         self._wire_preview: QGraphicsLineItem | None = None
+        self._cursor_scene_pos: QPointF | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMouseTracking(True)
 
     def set_wire_mode(self, enabled: bool) -> None:
         """Enable or disable wire drawing mode."""
@@ -138,6 +142,19 @@ class CanvasView(QGraphicsView):
                 str(row + 1),
             )
 
+    def drawForeground(self, painter: QPainter | None, rect: Any) -> None:
+        """Draw the CAD crosshair at the cursor position (full viewport)."""
+        super().drawForeground(painter, rect)
+        if painter is None or self._cursor_scene_pos is None:
+            return
+        pen = QPen(QColor(COLOR_CROSSHAIR))
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        x = self._cursor_scene_pos.x()
+        y = self._cursor_scene_pos.y()
+        painter.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
+        painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
+
     def wheelEvent(self, event: Any) -> None:
         """Zoom with the mouse wheel."""
         factor = ZOOM_STEP if event.angleDelta().y() > 0 else 1 / ZOOM_STEP
@@ -153,6 +170,15 @@ class CanvasView(QGraphicsView):
             return
         if self._space_held and event.button() == Qt.MouseButton.LeftButton:
             self._start_pan(event)
+            return
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and not self._wire_mode
+            and self._window.command_active()
+        ):
+            point = self.mapToScene(event.position().toPoint())
+            self.point_picked.emit(point.x(), point.y())
+            event.accept()
             return
         if self._wire_mode and event.button() == Qt.MouseButton.LeftButton:
             item = self.itemAt(event.position().toPoint())
@@ -195,7 +221,11 @@ class CanvasView(QGraphicsView):
         event.accept()
 
     def keyPressEvent(self, event: Any) -> None:
-        """Hold Space to pan with the left button (CAD convention)."""
+        """Hold Space to pan with the left button (CAD convention); Esc cancels."""
+        if event.key() == Qt.Key.Key_Escape:
+            self._window.cancel_command()
+            event.accept()
+            return
         if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
             self._space_held = True
             if not self._panning:
@@ -215,6 +245,18 @@ class CanvasView(QGraphicsView):
             event.accept()
             return
         super().keyReleaseEvent(event)
+
+    def leaveEvent(self, event: Any) -> None:
+        """Hide the crosshair when the cursor leaves the canvas."""
+        self._cursor_scene_pos = None
+        viewport = self.viewport()
+        if viewport is not None:
+            viewport.update()
+        super().leaveEvent(event)
+
+    def cursor_scene_pos(self) -> QPointF | None:
+        """Return the last cursor position in scene coordinates (tests)."""
+        return self._cursor_scene_pos
 
     def set_grid_visible(self, visible: bool) -> None:
         """Show or hide the millimetre grid."""
@@ -260,6 +302,10 @@ class CanvasView(QGraphicsView):
             event.accept()
             return
         scene_pos = self.mapToScene(event.position().toPoint())
+        self._cursor_scene_pos = scene_pos
+        viewport = self.viewport()
+        if viewport is not None:
+            viewport.update()
         if self._wire_dragging and self._wire_start is not None:
             start = self._wire_start.scenePos()
             if self._wire_preview is None:
