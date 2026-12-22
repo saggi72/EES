@@ -17,6 +17,8 @@ from PyQt6.QtWidgets import (
     QListWidgetItem,
     QTableWidget,
     QTableWidgetItem,
+    QTreeWidget,
+    QTreeWidgetItem,
     QWidget,
 )
 
@@ -40,6 +42,7 @@ class PaletteWidget(QListWidget):
         for kind in NODE_KINDS:
             item = QListWidgetItem(node_icon(kind), kind)
             item.setToolTip(f"Kéo {kind} vào canvas")
+            item.setSizeHint(QSize(0, 26))
             self.addItem(item)
 
     def set_theme(self, theme: str) -> None:
@@ -323,6 +326,39 @@ class LayersPanel(QTableWidget):
                 item.checkState() == Qt.CheckState.Checked,
                 refresh_panel=False,
             )
+
+
+class ProjectTree(QTreeWidget):
+    """Project tree: sheets -> nodes, click selects the node on the canvas (P2)."""
+
+    def __init__(self, window: MainWindow) -> None:
+        super().__init__(window)
+        self._window = window
+        self.setHeaderHidden(True)
+        self.setIconSize(QSize(16, 16))
+        self.itemClicked.connect(self._on_item_clicked)
+
+    def refresh(self, book: Any) -> None:
+        """Rebuild the tree from the project book (sheets and their nodes)."""
+        self.clear()
+        for sheet in book.sheets:
+            sheet_item = QTreeWidgetItem([sheet.name])
+            sheet_item.setData(0, Qt.ItemDataRole.UserRole, ("sheet", sheet.id))
+            self.addTopLevelItem(sheet_item)
+            for node in sheet.project.nodes.values():
+                node_item = QTreeWidgetItem([f"{node.kind} {node.name}"])
+                node_item.setIcon(0, node_icon(node.kind, self._window.theme()))
+                node_item.setData(0, Qt.ItemDataRole.UserRole, ("node", node.id))
+                sheet_item.addChild(node_item)
+            sheet_item.setExpanded(True)
+
+    def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        data = item.data(0, Qt.ItemDataRole.UserRole)
+        if not data:
+            return
+        kind, object_id = data
+        if kind == "node":
+            self._window.select_node_on_canvas(str(object_id))
 
 
 def unused(_: Any) -> None:

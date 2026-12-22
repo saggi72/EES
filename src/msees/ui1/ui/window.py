@@ -118,6 +118,7 @@ from msees.ui1.ui.panels import (
     LayersPanel,
     PaletteWidget,
     PinTable,
+    ProjectTree,
     PropertiesPanel,
     ValidationPanel,
     WireTable,
@@ -173,6 +174,25 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(f"QWidget {{ background: {COLOR_PANEL}; }}")
         self._palette = PaletteWidget()
         self._palette.setMaximumWidth(170)
+        self._project_tree = ProjectTree(self)
+        left_panel = QWidget()
+        left_layout = QVBoxLayout(left_panel)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(2)
+        left_split = QSplitter(Qt.Orientation.Vertical)
+        left_split.addWidget(self._palette)
+        tree_container = QWidget()
+        tree_layout = QVBoxLayout(tree_container)
+        tree_layout.setContentsMargins(0, 0, 0, 0)
+        tree_layout.setSpacing(2)
+        tree_layout.addWidget(QLabel("Dự án"))
+        tree_layout.addWidget(self._project_tree)
+        left_split.addWidget(tree_container)
+        left_split.setStretchFactor(0, 3)
+        left_split.setStretchFactor(1, 2)
+        left_split.setSizes([310, 140])
+        left_layout.addWidget(left_split)
+        left_panel.setMaximumWidth(190)
         self._canvas = CanvasView(self)
         self._canvas.node_dropped.connect(self.on_drop)
         self._canvas.coords_changed.connect(self._on_coords)
@@ -226,7 +246,7 @@ class MainWindow(QMainWindow):
         canvas_layout.addWidget(self._sheet_tabs)
         canvas_layout.addWidget(self._view_tabs)
         top = QSplitter(Qt.Orientation.Horizontal)
-        top.addWidget(self._palette)
+        top.addWidget(left_panel)
         top.addWidget(canvas_container)
         top.addWidget(self._properties)
         top.setStretchFactor(1, 1)
@@ -1242,6 +1262,7 @@ class MainWindow(QMainWindow):
         )
         self._update_title_block()
         self._refresh_topology()
+        self._refresh_project_tree()
 
     def _refresh_topology(self) -> None:
         """Rebuild the topology tab when it is the visible view."""
@@ -1249,6 +1270,13 @@ class MainWindow(QMainWindow):
             self._topology_view.refresh(self.project, self.layout_model)
         self._avoid_label_overlap()
         self._refresh_junction_overlay()
+
+    def _refresh_project_tree(self) -> None:
+        """Rebuild the project tree (sheets -> nodes) in the left panel."""
+        tree = getattr(self, "_project_tree", None)
+        if tree is not None:
+            self._sync_active_sheet()
+            tree.refresh(self.book)
 
     def _avoid_label_overlap(self) -> None:
         """Nudge wire labels down until no two labels overlap (P3)."""
@@ -2185,6 +2213,7 @@ class MainWindow(QMainWindow):
             action.setIcon(icon(icon_name, theme))
         self._palette.set_theme(theme)
         self._topology_view.set_theme(theme)
+        self._refresh_project_tree()
         actions = getattr(self, "_theme_actions", {})
         for name, action in actions.items():
             action.blockSignals(True)
