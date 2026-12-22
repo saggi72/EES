@@ -26,8 +26,6 @@ from msees.ui1.constants import (
     COLOR_ERROR,
     COLOR_LOCKED,
     COLOR_NODE_BORDER,
-    COLOR_NODE_FILL,
-    COLOR_NODE_HEADER,
     COLOR_PAIR,
     COLOR_PIN,
     COLOR_PIN_ACTIVE,
@@ -48,6 +46,7 @@ from msees.ui1.domain.model import Node
 from msees.ui1.scene.colors import wire_pen_color
 from msees.ui1.scene.geometry import node_size, pin_offset
 from msees.ui1.scene.routes import route_midpoint
+from msees.ui1.ui.theme import LIGHT_CANVAS, CanvasPalette
 
 
 class PinItem(QGraphicsEllipseItem):
@@ -106,6 +105,7 @@ class NodeItem(QGraphicsItem):
         self._on_double_clicked = on_double_clicked
         self._press_pos = QPointF(0.0, 0.0)
         self._error = False
+        self._palette: CanvasPalette = LIGHT_CANVAS
         self.pins: list[PinItem] = []
         for index, pin in enumerate(node.pins):
             pin_item = PinItem(node.id, pin.id, self)
@@ -121,6 +121,11 @@ class NodeItem(QGraphicsItem):
         """Lock/unlock the node: locked nodes cannot be moved."""
         self._node.locked = locked
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not locked)
+        self.update()
+
+    def set_palette(self, palette: CanvasPalette) -> None:
+        """Apply a canvas palette (light/dark theme) and repaint."""
+        self._palette = palette
         self.update()
 
     def set_error(self, error: bool) -> None:
@@ -158,14 +163,14 @@ class NodeItem(QGraphicsItem):
             border = QColor(COLOR_NODE_BORDER)
             width = 0.3
         painter.setPen(QPen(border, width))
-        painter.setBrush(QBrush(QColor(COLOR_NODE_FILL)))
+        painter.setBrush(QBrush(QColor(self._palette.node_fill)))
         painter.drawRect(QRectF(0.0, 0.0, self._width, self._height))
-        painter.setBrush(QBrush(QColor(COLOR_NODE_HEADER)))
+        painter.setBrush(QBrush(QColor(self._palette.node_header)))
         painter.drawRect(QRectF(0.0, 0.0, self._width, NODE_HEADER_H))
         font = QFont("Segoe UI")
         font.setPixelSize(int(NODE_FONT_MM))
         painter.setFont(font)
-        painter.setPen(QPen(QColor(COLOR_TEXT)))
+        painter.setPen(QPen(QColor(self._palette.text)))
         painter.drawText(
             QRectF(NODE_PADDING, 0.0, self._width - 2 * NODE_PADDING, NODE_HEADER_H),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
@@ -311,6 +316,7 @@ class WireItem(QGraphicsPathItem):
         self._bend_before: float | None = None
         self._dragging_bend = False
         self._bend_moved = False
+        self._palette: CanvasPalette = LIGHT_CANVAS
         pen = QPen(QColor(COLOR_WIRE), WIRE_PEN_MM)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self.setPen(pen)
@@ -330,6 +336,15 @@ class WireItem(QGraphicsPathItem):
         self._handle.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
         self._handle.setVisible(False)
 
+    def set_palette(self, palette: CanvasPalette) -> None:
+        """Apply a canvas palette (light/dark theme) and repaint."""
+        self._palette = palette
+        self._label.setBrush(QBrush(QColor(palette.text)))
+        pen = QPen(QColor(COLOR_ERROR if self._error else palette.wire), WIRE_PEN_MM)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        self.setPen(pen)
+        self.update()
+
     def set_bend_callbacks(
         self,
         on_dragged: Callable[[str, float], None] | None,
@@ -346,7 +361,7 @@ class WireItem(QGraphicsPathItem):
     def set_error(self, error: bool) -> None:
         """Mark the wire as having a validation error (red pen)."""
         self._error = error
-        pen = QPen(QColor(COLOR_ERROR if error else COLOR_WIRE), WIRE_PEN_MM)
+        pen = QPen(QColor(COLOR_ERROR if error else self._palette.wire), WIRE_PEN_MM)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self.setPen(pen)
 

@@ -23,13 +23,8 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QGraphicsLineItem, QGraphicsScene, QGraphicsView
 
 from msees.ui1.constants import (
-    COLOR_BG,
-    COLOR_CROSSHAIR,
-    COLOR_GRID,
     COLOR_SELECT_CROSSING,
     COLOR_SELECT_WINDOW,
-    COLOR_WIRE,
-    COLOR_ZONE_TEXT,
     GRID_MM,
     INITIAL_SCALE,
     NODE_MIME,
@@ -40,6 +35,7 @@ from msees.ui1.constants import (
 )
 from msees.ui1.scene.snap import find_snap
 from msees.ui1.ui.items import NodeItem, PinItem, WireItem
+from msees.ui1.ui.theme import CanvasPalette, canvas_palette
 
 if TYPE_CHECKING:
     from msees.ui1.ui.window import MainWindow
@@ -65,7 +61,8 @@ class CanvasView(QGraphicsView):
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
         self.setAcceptDrops(True)
-        self.setBackgroundBrush(QBrush(QColor(COLOR_BG)))
+        self._palette = canvas_palette("light")
+        self.setBackgroundBrush(QBrush(QColor(self._palette.background)))
         self.scale(INITIAL_SCALE, INITIAL_SCALE)
         self._wire_mode = False
         self._wire_start: PinItem | None = None
@@ -102,15 +99,27 @@ class CanvasView(QGraphicsView):
         """Return True when wire mode is active."""
         return self._wire_mode
 
+    def set_theme(self, theme: str) -> None:
+        """Switch the canvas palette (light/dark) and repaint."""
+        self._palette = canvas_palette(theme)
+        self.setBackgroundBrush(QBrush(QColor(self._palette.background)))
+        viewport = self.viewport()
+        if viewport is not None:
+            viewport.update()
+
+    def palette_colors(self) -> CanvasPalette:
+        """Return the active canvas palette (tests)."""
+        return self._palette
+
     def drawBackground(self, painter: QPainter | None, rect: Any) -> None:
         """Fill the background, draw the millimetre grid and the zone rulers."""
         super().drawBackground(painter, rect)
         if painter is None:
             return
-        painter.fillRect(rect, QBrush(QColor(COLOR_BG)))
+        painter.fillRect(rect, QBrush(QColor(self._palette.background)))
         if not self._grid_visible:
             return
-        pen = QPen(QColor(COLOR_GRID))
+        pen = QPen(QColor(self._palette.grid))
         pen.setCosmetic(True)
         painter.setPen(pen)
         left = float(int(rect.left()) - (int(rect.left()) % int(GRID_MM)))
@@ -130,7 +139,7 @@ class CanvasView(QGraphicsView):
         font = QFont("Segoe UI")
         font.setPixelSize(11)
         painter.setFont(font)
-        painter.setPen(QPen(QColor(COLOR_ZONE_TEXT)))
+        painter.setPen(QPen(QColor(self._palette.zone_text)))
         scene_rect = self.sceneRect()
         first_col = int((rect.left() - scene_rect.left()) // ZONE_COL_MM)
         last_col = int((rect.right() - scene_rect.left()) // ZONE_COL_MM)
@@ -158,7 +167,7 @@ class CanvasView(QGraphicsView):
         if painter is None:
             return
         if self._cursor_scene_pos is not None:
-            pen = QPen(QColor(COLOR_CROSSHAIR))
+            pen = QPen(QColor(self._palette.crosshair))
             pen.setCosmetic(True)
             painter.setPen(pen)
             x = self._cursor_scene_pos.x()
@@ -402,7 +411,7 @@ class CanvasView(QGraphicsView):
             start = self._wire_start.scenePos()
             if self._wire_preview is None:
                 self._wire_preview = QGraphicsLineItem()
-                preview_pen = QPen(QColor(COLOR_WIRE), WIRE_PEN_MM)
+                preview_pen = QPen(QColor(self._palette.wire), WIRE_PEN_MM)
                 preview_pen.setStyle(Qt.PenStyle.DashLine)
                 self._wire_preview.setPen(preview_pen)
                 scene = self.scene()

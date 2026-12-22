@@ -35,10 +35,19 @@ class PaletteWidget(QListWidget):
         super().__init__(parent)
         self.setDragEnabled(True)
         self.setIconSize(QSize(18, 18))
+        self._theme = "light"
         for kind in NODE_KINDS:
             item = QListWidgetItem(node_icon(kind), kind)
             item.setToolTip(f"Kéo {kind} vào canvas")
             self.addItem(item)
+
+    def set_theme(self, theme: str) -> None:
+        """Recolour the palette icons for the active theme."""
+        self._theme = theme
+        for row in range(self.count()):
+            item = self.item(row)
+            if item is not None:
+                item.setIcon(node_icon(item.text(), theme))
 
     def startDrag(self, supported_actions: Qt.DropAction) -> None:
         """Start a drag carrying the node kind."""

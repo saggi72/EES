@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QRectF, QSize, Qt
+from PyQt6.QtCore import QRectF, QSettings, QSize, Qt
 from PyQt6.QtGui import QAction, QColor, QImage, QKeySequence, QPainter, QUndoStack
 from PyQt6.QtWidgets import (
     QDialog,
@@ -117,13 +117,17 @@ from msees.ui1.ui.panels import (
     fill_wire_table,
     row_for_id,
 )
+from msees.ui1.ui.theme import canvas_palette, qss_for
 
 
 class MainWindow(QMainWindow):
     """Topology/schematic editor window."""
 
-    def __init__(self) -> None:
+    def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
+        self._settings = settings if settings is not None else QSettings("MSEES", "UI1")
+        self._theme = "light"
+        self._icon_actions: list[tuple[QAction, str]] = []
         self.project = Project()
         self.layout_model = LayoutModel()
         self.wire_bends: dict[str, float] = {}
@@ -243,6 +247,9 @@ class MainWindow(QMainWindow):
         )
         self._scene().selectionChanged.connect(self._on_selection_changed)
         self._refresh_tables()
+        saved_theme = self._settings.value("theme", "light")
+        self.apply_theme(str(saved_theme))
+        self.restore_layout()
 
     # ------------------------------------------------------------------ UI
     def _build_menu_bar(self) -> None:
@@ -343,6 +350,22 @@ class MainWindow(QMainWindow):
                 history_action.setChecked(False)
                 history_action.toggled.connect(self._history_dock.setVisible)
                 self._panel_actions["Lịch sử thao tác"] = history_action
+            view_menu.addSeparator()
+            light_action = view_menu.addAction("Theme sáng")
+            if light_action is not None:
+                light_action.setCheckable(True)
+                light_action.setChecked(True)
+                light_action.triggered.connect(lambda: self.apply_theme("light"))
+                self._theme_actions = {"light": light_action}
+            dark_action = view_menu.addAction("Theme tối")
+            if dark_action is not None:
+                dark_action.setCheckable(True)
+                dark_action.triggered.connect(lambda: self.apply_theme("dark"))
+                self._theme_actions["dark"] = dark_action
+            view_menu.addSeparator()
+            reset_layout_action = view_menu.addAction("Khôi phục bố cục mặc định")
+            if reset_layout_action is not None:
+                reset_layout_action.triggered.connect(self.reset_layout)
         settings_menu = bar.addMenu("Cài đặt")
         if settings_menu is None:
             return
@@ -364,7 +387,7 @@ class MainWindow(QMainWindow):
         checkable: bool = False,
     ) -> QAction:
         """Add one toolbar action with icon, shortcut and a name+shortcut tooltip."""
-        action = QAction(icon(icon_name), text, self)
+        action = QAction(icon(icon_name, self._theme), text, self)
         if shortcut is not None:
             action.setShortcut(QKeySequence(shortcut))
         if checkable:
@@ -374,6 +397,7 @@ class MainWindow(QMainWindow):
             action.triggered.connect(handler)
         action.setToolTip(tip or (f"{text} ({shortcut})" if shortcut else text))
         toolbar.addAction(action)
+        self._icon_actions.append((action, icon_name))
         return action
 
     def _build_toolbar(self) -> None:
@@ -918,6 +942,7 @@ class MainWindow(QMainWindow):
             on_double_clicked=self._on_node_double_clicked,
         )
         item.setPos(x, y)
+        item.set_palette(canvas_palette(self._theme))
         self._scene().addItem(item)
         self._node_items[node.id] = item
         self._refresh_tables()
@@ -950,6 +975,7 @@ class MainWindow(QMainWindow):
         """Build a WireItem wired to the bend-drag callbacks."""
         item = WireItem(wire_id)
         item.set_bend_callbacks(self._on_bend_dragged, self._on_bend_drag_finished)
+        item.set_palette(canvas_palette(self._theme))
         return item
 
     def _on_bend_dragged(self, wire_id: str, mid_x: float) -> None:
@@ -1928,6 +1954,67 @@ class MainWindow(QMainWindow):
     def show_history_dock(self) -> None:
         """Show the undo-history dock."""
         self._history_dock.show()
+
+    # ------------------------------------------------------- theme & layout
+    def apply_theme(self, theme: str) -> None:
+        """Switch the light/dark theme: window QSS, canvas palette and items."""
+        self._theme = theme
+        self.setStyleSheet(qss_for(theme))
+        self._canvas.set_theme(theme)
+        palette = canvas_palette(theme)
+        for item in self._node_items.values():
+            item.set_palette(palette)
+        for wire_item in self._wire_items.values():
+            wire_item.set_palette(palette)
+        for action, icon_name in self._icon_actions:
+            action.setIcon(icon(icon_name, theme))
+        self._palette.set_theme(theme)
+        actions = getattr(self, "_theme_actions", {})
+        for name, action in actions.items():
+            action.blockSignals(True)
+            action.setChecked(name == theme)
+            action.blockSignals(False)
+        self._settings.setValue("theme", theme)
+        self._status(f"Theme: {'tối' if theme == 'dark' else 'sáng'}")
+
+    def theme(self) -> str:
+        """Return the active theme name (tests)."""
+        return self._theme
+
+    def save_layout(self) -> None:
+        """Persist the dock/toolbar layout and window geometry to QSettings."""
+        self._settings.setValue("geometry", self.saveGeometry())
+        self._settings.setValue("state", self.saveState())
+        self._settings.setValue("dock_history_visible", self._history_dock.isVisible())
+
+    def restore_layout(self) -> bool:
+        """Restore a saved layout; return True when something was restored."""
+        geometry = self._settings.value("geometry")
+        state = self._settings.value("state")
+        restored = False
+        if geometry is not None:
+            restored = self.restoreGeometry(geometry) or restored
+        if state is not None:
+            restored = self.restoreState(state) or restored
+        dock_visible = self._settings.value("dock_history_visible")
+        if dock_visible is not None:
+            # restoreState does not reliably restore dock visibility offscreen,
+            # so the flag is stored and applied explicitly
+            self._history_dock.setVisible(str(dock_visible).lower() in ("true", "1"))
+            restored = True
+        return restored
+
+    def reset_layout(self) -> None:
+        """Drop the saved layout and restore the default arrangement."""
+        self._settings.remove("geometry")
+        self._settings.remove("state")
+        self._settings.remove("dock_history_visible")
+        self._status("Đã khôi phục bố cục mặc định (áp dụng sau khi mở lại)")
+
+    def closeEvent(self, event: Any) -> None:
+        """Save the layout before closing."""
+        self.save_layout()
+        super().closeEvent(event)
 
     # ------------------------------------------------------------- file ops
     def save_dialog(self) -> None:
