@@ -16,10 +16,13 @@ from PyQt6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
+    QGraphicsRectItem,
     QGraphicsSimpleTextItem,
 )
 
 from msees.ui1.constants import (
+    BEND_HANDLE_MM,
+    COLOR_BEND_HANDLE,
     COLOR_NODE_BORDER,
     COLOR_NODE_FILL,
     COLOR_NODE_HEADER,
@@ -246,11 +249,18 @@ class TitleBlockItem(QGraphicsItem):
 
 
 class WireItem(QGraphicsPathItem):
-    """A selectable orthogonal wire with a label (F2/F3)."""
+    """A selectable orthogonal wire with a label and a draggable bend handle (F2/F3)."""
 
     def __init__(self, wire_id: str) -> None:
         super().__init__()
         self.wire_id = wire_id
+        self._points: list[tuple[float, float]] = []
+        self._bend_value: float | None = None
+        self._on_bend_dragged: Callable[[str, float], None] | None = None
+        self._on_bend_finished: Callable[[str, float, float | None], None] | None = None
+        self._bend_before: float | None = None
+        self._dragging_bend = False
+        self._bend_moved = False
         pen = QPen(QColor(COLOR_WIRE), WIRE_PEN_MM)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         self.setPen(pen)
@@ -262,11 +272,32 @@ class WireItem(QGraphicsPathItem):
         label_font.setPixelSize(int(LABEL_FONT_MM))
         self._label.setFont(label_font)
         self._label.setBrush(QBrush(QColor(COLOR_TEXT)))
+        self._handle = QGraphicsRectItem(-BEND_HANDLE_MM, -BEND_HANDLE_MM,
+                                         2 * BEND_HANDLE_MM, 2 * BEND_HANDLE_MM, self)
+        self._handle.setBrush(QBrush(QColor(COLOR_BEND_HANDLE)))
+        self._handle.setPen(QPen(QColor(COLOR_NODE_BORDER), 0.3))
+        self._handle.setZValue(3)
+        self._handle.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+        self._handle.setVisible(False)
+
+    def set_bend_callbacks(
+        self,
+        on_dragged: Callable[[str, float], None] | None,
+        on_finished: Callable[[str, float, float | None], None] | None,
+    ) -> None:
+        """Wire the live-drag and drag-finished callbacks (window model updates)."""
+        self._on_bend_dragged = on_dragged
+        self._on_bend_finished = on_finished
+
+    def set_bend_value(self, bend: float | None) -> None:
+        """Remember the stored bend (None = default midpoint) for undo."""
+        self._bend_value = bend
 
     def set_route(self, points: list[tuple[float, float]], label_text: str) -> None:
-        """Set the polyline path and the label text/position."""
+        """Set the polyline path, the label text/position and the bend handle."""
         if not points:
             return
+        self._points = points
         path = QPainterPath(QPointF(points[0][0], points[0][1]))
         for x, y in points[1:]:
             path.lineTo(x, y)
@@ -274,6 +305,60 @@ class WireItem(QGraphicsPathItem):
         self._label.setText(label_text)
         mid_x, mid_y = route_midpoint(points)
         self._label.setPos(mid_x + 1.0, mid_y - LABEL_FONT_MM - 1.0)
+        if len(points) >= 3:
+            self._handle.setPos(points[1][0], (points[1][1] + points[2][1]) / 2)
+        self._handle.setVisible(self.isSelected() and len(points) >= 3)
+
+    def bend_handle(self) -> QGraphicsRectItem:
+        """Return the bend handle item (tests)."""
+        return self._handle
+
+    def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: Any) -> Any:
+        """Show the bend handle only while the wire is selected."""
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
+            self._handle.setVisible(bool(value) and len(self._points) >= 3)
+        return super().itemChange(change, value)
+
+    def mousePressEvent(self, event: Any) -> None:
+        """Start dragging the bend when the press lands on the handle."""
+        handle_pos = self._handle.pos()
+        local = self.mapFromScene(event.scenePos())
+        if (
+            self._handle.isVisible()
+            and abs(local.x() - handle_pos.x()) <= BEND_HANDLE_MM * 2
+            and abs(local.y() - handle_pos.y()) <= BEND_HANDLE_MM * 2
+        ):
+            self._dragging_bend = True
+            self._bend_moved = False
+            self._bend_before = self._bend_value
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: Any) -> None:
+        """Drag the bend horizontally and report the new mid_x live."""
+        if self._dragging_bend:
+            local = self.mapFromScene(event.scenePos())
+            mid_x = round(local.x() / SNAP_MM) * SNAP_MM
+            if abs(mid_x - self._handle.pos().x()) > 1e-9:
+                self._bend_moved = True
+            if self._on_bend_dragged is not None:
+                self._on_bend_dragged(self.wire_id, mid_x)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: Any) -> None:
+        """Finish the bend drag and push one undoable command."""
+        if self._dragging_bend:
+            self._dragging_bend = False
+            if self._bend_moved and self._on_bend_finished is not None:
+                self._on_bend_finished(self.wire_id, self._handle.pos().x(), self._bend_before)
+            self._bend_before = None
+            self._bend_moved = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def hoverEnterEvent(self, event: Any) -> None:
         """Thicken the wire under the cursor."""

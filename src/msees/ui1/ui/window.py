@@ -916,11 +916,32 @@ class MainWindow(QMainWindow):
     def insert_wire(self, wire: Wire) -> None:
         """Add a wire to the models and render it."""
         self.project.wires[wire.id] = wire
-        item = WireItem(wire.id)
+        item = self._make_wire_item(wire.id)
         self._scene().addItem(item)
         self._wire_items[wire.id] = item
         self.refresh_wire(wire.id)
         self._refresh_tables()
+
+    def _make_wire_item(self, wire_id: str) -> WireItem:
+        """Build a WireItem wired to the bend-drag callbacks."""
+        item = WireItem(wire_id)
+        item.set_bend_callbacks(self._on_bend_dragged, self._on_bend_drag_finished)
+        return item
+
+    def _on_bend_dragged(self, wire_id: str, mid_x: float) -> None:
+        """Live-update the bend while the handle is dragged (no undo step yet)."""
+        self.wire_bends[wire_id] = mid_x
+        self.refresh_wire(wire_id)
+
+    def _on_bend_drag_finished(
+        self, wire_id: str, mid_x: float, before: float | None
+    ) -> None:
+        """Push one undoable bend command after the handle drag ends."""
+        if before is not None and abs(before - mid_x) < 1e-9:
+            return
+        self.wire_bends.pop(wire_id, None)
+        self.undo_stack.push(SetWireBendCommand(self, wire_id, before, mid_x))
+        self._status(f"Đã chỉnh điểm uốn dây {mid_x:.0f} mm")
 
     def remove_wire(self, wire_id: str) -> None:
         """Remove a wire and its item."""
@@ -1057,6 +1078,7 @@ class MainWindow(QMainWindow):
             return
         points = route_points(start, end, self.wire_bends.get(wire_id))
         item.set_route(points, format_wire_label(wire, self.label_template))
+        item.set_bend_value(self.wire_bends.get(wire_id))
         item.set_color(wire.color)
 
     def refresh_all_wires(self) -> None:
@@ -2008,7 +2030,7 @@ class MainWindow(QMainWindow):
             self._scene().addItem(item)
             self._node_items[node.id] = item
         for wire in project.wires.values():
-            wire_item = WireItem(wire.id)
+            wire_item = self._make_wire_item(wire.id)
             self._scene().addItem(wire_item)
             self._wire_items[wire.id] = wire_item
         for pair in project.connector_pairs.values():
