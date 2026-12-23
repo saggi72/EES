@@ -11,7 +11,15 @@ from collections.abc import Callable
 from typing import Any
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QPainter,
+    QPainterPath,
+    QPainterPathStroker,
+    QPen,
+)
 from PyQt6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
@@ -42,6 +50,7 @@ from msees.ui1.constants import (
     PIN_RADIUS,
     PIN_ROW_H,
     SNAP_MM,
+    WIRE_HIT_MM,
     WIRE_PEN_MM,
 )
 from msees.ui1.domain.model import Node
@@ -482,6 +491,22 @@ class WireItem(QGraphicsPathItem):
     def has_error(self) -> bool:
         """Return True when the wire is marked with a validation error."""
         return self._error
+
+    def _hit_width(self) -> float:
+        """Stroke width used for hit-testing (never thinner than WIRE_HIT_MM)."""
+        return max(self.pen().widthF(), WIRE_HIT_MM)
+
+    def shape(self) -> QPainterPath:
+        """Hit shape with a minimum width so thin wires stay clickable at low zoom."""
+        stroker = QPainterPathStroker()
+        stroker.setWidth(self._hit_width())
+        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+        return stroker.createStroke(self.path())
+
+    def boundingRect(self) -> QRectF:
+        """Path bounds widened to the hit stroke (shape must fit inside)."""
+        margin = self._hit_width() / 2 + 0.5
+        return self.path().boundingRect().adjusted(-margin, -margin, margin, margin)
 
     def set_route(self, points: list[tuple[float, float]], label_text: str) -> None:
         """Set the polyline path, the label text/position and the bend handle."""

@@ -7,8 +7,10 @@ shown, the status bar is not cut at 1100x750, and Vietnamese text renders.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
+from PyQt6.QtCore import QSettings
 from PyQt6.QtGui import QAction
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -17,8 +19,10 @@ from msees.ui1.ui.window import MainWindow  # noqa: E402
 
 
 @pytest.fixture()
-def window(qtbot) -> MainWindow:
-    win = MainWindow()
+def window(qtbot, tmp_path: Path) -> MainWindow:
+    # hermetic settings: the real registry may hold a hidden tables dock
+    settings = QSettings(str(tmp_path / "ui1.ini"), QSettings.Format.IniFormat)
+    win = MainWindow(settings=settings)
     qtbot.addWidget(win)
     return win
 
@@ -56,6 +60,7 @@ def test_f1_help_mentions_mouse_actions(window: MainWindow) -> None:
 
 
 def test_panels_toggle(window: MainWindow) -> None:
+    window.show()
     assert window._palette.isVisibleTo(window) or not window.isVisible()
     actions = window._panel_actions
     palette_action = actions["Bảng công cụ (trái)"]
@@ -67,10 +72,11 @@ def test_panels_toggle(window: MainWindow) -> None:
     properties_action.setChecked(False)
     assert not window._properties.isVisibleTo(window)
     properties_action.setChecked(True)
-    tables_action = actions["Bảng dữ liệu (dưới)"]
-    tables_action.setChecked(False)
-    assert not window._tables.isVisibleTo(window)
-    tables_action.setChecked(True)
+    tables_action = actions["Bảng dữ liệu"]
+    tables_action.trigger()
+    assert not window._tables_dock.isVisibleTo(window)
+    tables_action.trigger()
+    assert window._tables_dock.isVisibleTo(window)
     history_action = actions["Lịch sử thao tác"]
     history_action.setChecked(True)
     assert window._history_dock.isVisibleTo(window)

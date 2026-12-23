@@ -14,6 +14,9 @@ ZOOM_STEP = 1.15
 ZOOM_MIN = 0.05
 ZOOM_MAX = 50.0
 WIRE_PEN_MM = 0.8
+# minimum click width for wires: at low zoom the 0.8 mm pen is sub-pixel thin,
+# so hit-testing uses a wider stroke (selection only, drawing stays 0.8 mm)
+WIRE_HIT_MM = 2.5
 LABEL_FONT_MM = 3.5
 NODE_FONT_MM = 4.0
 
@@ -42,6 +45,10 @@ ZONE_COL_MM = 200.0
 ZONE_ROW_MM = 150.0
 
 NODE_MIME = "application/x-msees-ui1-node"
+
+# QSettings layout schema: bump when the dock arrangement changes so a state
+# saved by an older arrangement is not restored over the new default layout
+LAYOUT_VERSION = 2
 
 # Wire colour codes (TBD convention) -> pen colours
 WIRE_COLOR_MAP = {

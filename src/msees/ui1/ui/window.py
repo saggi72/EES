@@ -49,7 +49,7 @@ from msees.ui1.commands.commands import (
     SetNodeLockedCommand,
     SetWireBendCommand,
 )
-from msees.ui1.constants import COLOR_BG, COLOR_PANEL
+from msees.ui1.constants import COLOR_BG, COLOR_PANEL, LAYOUT_VERSION
 from msees.ui1.domain.book import PAGE_SIZES, ProjectBook, Sheet
 from msees.ui1.domain.files import (
     ROLE_EXPORT,
@@ -214,8 +214,19 @@ class MainWindow(QMainWindow):
         tables.addTab(self._wire_table, "Bảng dây")
         tables.addTab(self._validation_panel, "Kiểm tra")
         self._tables = tables
+        tables_dock = QDockWidget("Bảng dữ liệu", self)
+        tables_dock.setObjectName("tables_dock")
+        tables_dock.setWidget(tables)
+        tables_dock.setFeatures(
+            QDockWidget.DockWidgetFeature.DockWidgetMovable
+            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+            | QDockWidget.DockWidgetFeature.DockWidgetClosable
+        )
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, tables_dock)
+        self._tables_dock = tables_dock
         self._history_list = QListWidget()
         history_dock = QDockWidget("Lịch sử thao tác", self)
+        history_dock.setObjectName("history_dock")
         history_dock.setWidget(self._history_list)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, history_dock)
         history_dock.hide()
@@ -223,6 +234,7 @@ class MainWindow(QMainWindow):
         self._layers_panel = LayersPanel(self)
         self._layers_panel.setMinimumWidth(230)
         layers_dock = QDockWidget("Layer", self)
+        layers_dock.setObjectName("layers_dock")
         layers_dock.setWidget(self._layers_panel)
         layers_dock.setMinimumWidth(250)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, layers_dock)
@@ -251,6 +263,9 @@ class MainWindow(QMainWindow):
         top.addWidget(canvas_container)
         top.addWidget(self._properties)
         top.setStretchFactor(1, 1)
+        # the canvas gets the free space; the side panels keep their minimum
+        # widths instead of growing to their size hints (drawing area first)
+        top.setSizes([190, 600, 260])
         self._command_prompt = QLabel("Lệnh:")
         self._command_prompt.setMinimumWidth(70)
         self._command_line = CommandLine()
@@ -261,12 +276,17 @@ class MainWindow(QMainWindow):
         command_layout.setSpacing(6)
         command_layout.addWidget(self._command_prompt)
         command_layout.addWidget(self._command_line, 1)
-        central = QSplitter(Qt.Orientation.Vertical)
-        central.addWidget(top)
-        central.addWidget(tables)
-        central.addWidget(command_bar)
-        central.setStretchFactor(0, 1)
-        self.setCentralWidget(central)
+        self.setCentralWidget(top)
+        command_dock = QDockWidget("Lệnh", self)
+        command_dock.setObjectName("command_dock")
+        command_dock.setFeatures(QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
+        command_dock.setTitleBarWidget(QWidget())
+        command_dock.setWidget(command_bar)
+        command_dock.setFixedHeight(command_bar.sizeHint().height())
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, command_dock)
+        self._command_dock = command_dock
+        self.splitDockWidget(self._tables_dock, command_dock, Qt.Orientation.Vertical)
+        self.resizeDocks([self._tables_dock], [200], Qt.Orientation.Vertical)
         self._build_menu_bar()
         self._build_toolbar()
         self._coords_label = QLabel("x: 0.0 mm  y: 0.0 mm")
@@ -397,7 +417,6 @@ class MainWindow(QMainWindow):
             for label, widget in (
                 ("Bảng công cụ (trái)", self._palette),
                 ("Thuộc tính (phải)", self._properties),
-                ("Bảng dữ liệu (dưới)", self._tables),
             ):
                 action = view_menu.addAction(label)
                 if action is not None:
@@ -405,6 +424,11 @@ class MainWindow(QMainWindow):
                     action.setChecked(True)
                     action.toggled.connect(widget.setVisible)
                     self._panel_actions[label] = action
+            tables_action = self._tables_dock.toggleViewAction()
+            if tables_action is not None:
+                tables_action.setText("Bảng dữ liệu")
+                view_menu.addAction(tables_action)
+                self._panel_actions["Bảng dữ liệu"] = tables_action
             history_action = view_menu.addAction("Lịch sử thao tác")
             if history_action is not None:
                 history_action.setCheckable(True)
@@ -436,6 +460,15 @@ class MainWindow(QMainWindow):
         help_action = settings_menu.addAction("Trợ giúp")
         if help_action is not None:
             help_action.triggered.connect(self.show_help)
+
+    def createPopupMenu(self) -> QMenu | None:
+        """Dock context menu without the fixed command dock (it cannot be hidden)."""
+        menu = super().createPopupMenu()
+        if menu is not None:
+            command_action = self._command_dock.toggleViewAction()
+            if command_action is not None:
+                menu.removeAction(command_action)
+        return menu
 
     def _tool_action(
         self,
@@ -2261,7 +2294,9 @@ class MainWindow(QMainWindow):
         """Persist the dock/toolbar layout and window geometry to QSettings."""
         self._settings.setValue("geometry", self.saveGeometry())
         self._settings.setValue("state", self.saveState())
-        self._settings.setValue("dock_history_visible", self._history_dock.isVisible())
+        self._settings.setValue("layout_version", LAYOUT_VERSION)
+        self._settings.setValue("dock_history_visible", not self._history_dock.isHidden())
+        self._settings.setValue("dock_tables_visible", not self._tables_dock.isHidden())
 
     def restore_layout(self) -> bool:
         """Restore a saved layout; return True when something was restored."""
@@ -2270,7 +2305,14 @@ class MainWindow(QMainWindow):
         restored = False
         if geometry is not None:
             restored = self.restoreGeometry(geometry) or restored
-        if state is not None:
+        # a state saved before the tables/command docks existed would squeeze
+        # the new bottom docks; drop it once and keep the new default layout
+        saved_version = self._settings.value("layout_version")
+        try:
+            version_ok = saved_version is not None and int(str(saved_version)) >= LAYOUT_VERSION
+        except ValueError:
+            version_ok = False
+        if state is not None and version_ok:
             restored = self.restoreState(state) or restored
         dock_visible = self._settings.value("dock_history_visible")
         if dock_visible is not None:
@@ -2278,13 +2320,19 @@ class MainWindow(QMainWindow):
             # so the flag is stored and applied explicitly
             self._history_dock.setVisible(str(dock_visible).lower() in ("true", "1"))
             restored = True
+        tables_visible = self._settings.value("dock_tables_visible")
+        if tables_visible is not None:
+            self._tables_dock.setVisible(str(tables_visible).lower() in ("true", "1"))
+            restored = True
         return restored
 
     def reset_layout(self) -> None:
         """Drop the saved layout and restore the default arrangement."""
         self._settings.remove("geometry")
         self._settings.remove("state")
+        self._settings.remove("layout_version")
         self._settings.remove("dock_history_visible")
+        self._settings.remove("dock_tables_visible")
         self._status("Đã khôi phục bố cục mặc định (áp dụng sau khi mở lại)")
 
     def closeEvent(self, event: Any) -> None:

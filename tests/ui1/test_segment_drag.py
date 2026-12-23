@@ -98,3 +98,13 @@ def test_drag_unselected_wire_does_not_adjust_bend(qtbot, window: MainWindow) ->
         window.canvas.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos
     )
     assert wire_id not in window.wire_bends
+
+
+def test_wire_hit_shape_is_wider_than_pen(window: MainWindow) -> None:
+    # at low zoom the 0.8 mm pen is sub-pixel thin; the hit shape keeps a
+    # minimum width so a click near the wire still selects it
+    wire_id = _wire(window)
+    item = window.wire_item(wire_id)
+    assert item is not None
+    assert item.shape().boundingRect().height() > item.pen().widthF()
+    assert item.boundingRect().contains(item.shape().boundingRect())

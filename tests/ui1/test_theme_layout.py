@@ -116,6 +116,8 @@ def test_reset_layout_clears_settings(window: MainWindow) -> None:
     window.reset_layout()
     assert window._settings.value("state") is None
     assert window._settings.value("geometry") is None
+    assert window._settings.value("layout_version") is None
+    assert window._settings.value("dock_tables_visible") is None
 
 
 def test_restore_layout_without_saved_state_returns_false(qtbot, tmp_path: Path) -> None:
